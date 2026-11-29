@@ -75,7 +75,7 @@ y = chips(950, y + 10, 1566, ["Prometheus", "Loki", "Alertmanager to Telegram", 
 label(950, y, "AUTOMATION")
 y = chips(950, y + 10, 1566, ["Kestra", "n8n", "backup + prune flows"]) + 26
 label(950, y, "APPS · STAYING ON THE CLOUD HOST")
-y = chips(950, y + 10, 1566, ["BookOrbit", "Navidrome", "NextExplorer", "Anytype sync", "openGym", "CouchDB (until decided)"]) + 26
+y = chips(950, y + 10, 1566, ["Book app", "Navidrome", "NextExplorer", "Anytype sync", "openGym"]) + 26
 label(950, y, "EDGE OF THE HOST")
 y = chips(950, y + 10, 1566, ["tsdproxy · a mesh node per service", "public-feed", "Dockhand"]) + 26
 label(950, y, "STORAGE")

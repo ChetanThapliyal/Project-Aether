@@ -9,10 +9,10 @@ from pathlib import Path
 from aether_style import *
 import aether_style
 
-aether_style.DATE_STAMP = "as of 19 Nov 2026"   # drawn later than the first six flows
+aether_style.DATE_STAMP = "as of 29 Nov 2026"   # control-loop story added
 
 W, H = 1600, 910
-REQ, FILES, DUMP = SKY, TEAL, LIME
+REQ, FILES, DUMP, CTRL = SKY, TEAL, LIME, VIOLET
 
 
 def tint(c):
@@ -26,7 +26,7 @@ def vm(x, y, w, h, name, size):
 
 
 title_row("cluster topology", "Three VMs on one laptop. Databases live on worker 1's disk; app files and backups on the hypervisor's ZFS pool.")
-leg = legend([("a request", REQ), ("app files", FILES), ("nightly dump", DUMP)], 1576, 72)
+leg = legend([("a request", REQ), ("app files", FILES), ("nightly dump", DUMP), ("a change", CTRL)], 1576, 72)
 
 zone(40, 116, 1520, 730, HOME, "HOME LAB", "one laptop · 2 cores, 4 threads · 12 GB")
 
@@ -64,7 +64,7 @@ text(1020, 530, "flowing while this node is drained.", 13, DIM)
 # ── on every node ─────────────────────────────────────────────────────────────
 rect(60, 580, 1480, 70, 12, PANEL, LINE)
 label(80, 620, "ON EVERY NODE")
-chips(230, 598, 1530, ["Alloy · logs", "node exporter", "MetalLB speaker", "NFS mounts", "flannel", "Tailscale"])
+chips(230, 598, 1530, ["Alloy · logs", "node exporter", "MetalLB speaker", "NFS mounts", "flannel", "Tailscale", "kubelet · applies changes"])
 
 # ── the hypervisor's disks ────────────────────────────────────────────────────
 label(60, 690, "HYPERVISOR · PROXMOX · ITS TWO DISKS")
@@ -82,21 +82,26 @@ r_ep = route([(840, 196), (840, 138), (1400, 138), (1400, 196)], tint(REQ))
 r_pp = route([(1300, 266), (1300, 448), (960, 448)], tint(REQ)); text(1243, 440, "SQL", 13, DIM, 400, "middle")
 r_files = route([(1500, 266), (1500, 704)], tint(FILES)); text(1488, 690, "NFS", 13, DIM, 400, "end")
 r_dump = route([(840, 486), (840, 704)], tint(DUMP)); text(852, 690, "nightly dump", 13, DIM)
+# the control loop: ArgoCD writes the desired state to the API server; the kubelet on a worker applies it
+r_desired = route([(1020, 250), (990, 250), (990, 570), (410, 570), (410, 244), (400, 244)], tint(CTRL))
+r_apply = route([(400, 212), (460, 212)], tint(CTRL))
 
 # ── animation ─────────────────────────────────────────────────────────────────
 a = Anim()
 a.story(REQ, ts, [(r_te, env), (r_ep, paper), (r_pp, pg)], leg[0])
 a.story(FILES, paper, [(r_files, zfs)], leg[1])
 a.story(DUMP, pg, [(r_dump, zfs)], leg[2])
+a.story(CTRL, argo, [(r_desired, api), (r_apply, ts)], leg[3])
 layer, style = a.render()
 
 ARIA = ("The Project Aether K3s cluster: three virtual machines on one laptop with 2 cores, 4 threads and 12 GB of memory. The control plane VM runs the API server and "
         "the only etcd member, plus CoreDNS, metrics-server and the local-path provisioner, and is tainted so nothing else runs there. Worker 1 runs the tailnet gateway, "
         "the Envoy proxy, AFFiNE, Blinko, Linkwarden, IT-Tools, Redis, CouchDB and PostgreSQL; the two databases are pinned there because their volumes are on that VM's disk. "
-        "Worker 2 runs ArgoCD, Paperless and the controllers: cert-manager, Envoy Gateway, MetalLB, the Tailscale operator and the NFS driver. Every node runs the log agent, "
+        "Worker 2 runs ArgoCD, Paperless and the controllers: cert-manager, Envoy Gateway, MetalLB, the Tailscale operator and the NFS driver. Every node runs the kubelet, the log agent, "
         "node exporter, the MetalLB speaker, NFS mounts, flannel and Tailscale. The hypervisor's SSD holds the VM disks; its HDD holds a ZFS pool shared over NFS with app "
         "files, exports, database dumps and backups, snapshotted and sent offsite nightly. A request enters through the tailnet gateway and Envoy, reaches an app such as "
-        "Paperless, and the app uses PostgreSQL on worker 1. Every workload is a single replica.")
+        "Paperless, and the app uses PostgreSQL on worker 1. A change from Git goes from ArgoCD on worker 2 to the API server on the control plane, and the kubelet on a worker "
+        "applies it. Every workload is a single replica.")
 svg = wrap(W, H, ARIA, layer, style)
 Path(__file__).with_name("flow-topology.svg").write_text(svg)
 print("wrote flow-topology.svg", len(svg), "bytes")
