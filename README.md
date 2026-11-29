@@ -84,7 +84,7 @@ KSOPS runs as a sidecar in the ArgoCD repo server and decrypts `*.sops.yaml` fil
 
 The Oracle Cloud host runs Prometheus, Loki, Alertmanager and Grafana. Keeping them off the cluster means monitoring survives a home lab outage, which has happened (the [hypervisor hang review](docs/incidents/INC-2026-012-hypervisor-hung-after-kernel-panic.md)). Prometheus scrapes the cluster nodes, ArgoCD and the hypervisor over the mesh. Grafana Alloy on every node ships logs to Loki. Alertmanager sends alerts to Telegram.
 
-Kestra is the operations scheduler ([ADR-017](docs/adr/017-automation-and-scheduling.md)), with flows synced from [`automation/kestra/flows/`](automation/kestra/flows/): the nightly backup, a weekly Docker prune, an hourly Telegram notice for each new Renovate pull request, a Telegram-approved deploy of merged image updates ([runbook](docs/runbooks/oci-app-updates.md)), and the flow sync itself. The same host runs the applications that have not moved to the cluster yet. Each one is published on the mesh by tsdproxy as its own node with a role tag: app, admin or probe.
+Kestra is the operations scheduler ([ADR-017](docs/adr/017-automation-and-scheduling.md)), with flows synced from [`automation/kestra/flows/`](automation/kestra/flows/): the nightly backup, a weekly Docker prune, an hourly Telegram notice for each new Renovate pull request, a Telegram-approved deploy of merged image updates ([runbook](docs/runbooks/oci-app-updates.md)), a weekly restore drill, a Sunday digest of the week on Telegram, and the flow sync itself. The same host runs the applications that have not moved to the cluster yet. Each one is published on the mesh by tsdproxy as its own node with a role tag: app, admin or probe.
 
 <img src="docs/diagrams/flow-monitoring.svg" alt="Monitoring and alerting: Prometheus, Loki, Alertmanager and Grafana run on the cloud host, scrape and collect from every site over the mesh, alert to Telegram, and prove the alert path works with an always-firing Watchdog sent to the edge VM." width="100%">
 
@@ -143,7 +143,7 @@ Recovery targets are shown next to what has been proven. The live version, with 
 
 <img src="docs/diagrams/flow-backups.svg" alt="Backups and recovery: the cluster's etcd snapshot, the app databases and files, and the cloud host's data each take a nightly path to a second disk and an Object-Locked offsite bucket, and every stage reports a heartbeat only when it succeeds." width="100%">
 
-**Drills.** Six failure scenarios are written in [`docs/disaster-recovery/`](docs/disaster-recovery/): a mesh outage, loss of the cloud host, home lab hardware failure, loss of the age key, a DMZ rebuild, and losing a whole cloud account or the workstation. `task dr:drill:oci` and `task dr:drill:k8s` restore application databases into throwaway databases and compare them with the live ones, without touching production.
+**Drills.** Six failure scenarios are written in [`docs/disaster-recovery/`](docs/disaster-recovery/): a mesh outage, loss of the cloud host, home lab hardware failure, loss of the age key, a DMZ rebuild, and losing a whole cloud account or the workstation. `task dr:drill:oci` and `task dr:drill:k8s` restore application databases into throwaway databases and compare them with the live ones, without touching production. The cloud host's drill also runs every Sunday on its own and reports to Telegram.
 
 **Incidents.** Every real failure gets a blameless review in [`docs/incidents/`](docs/incidents/): 20 so far. When an alert caught the problem (6 times), the median time to detect was 12 minutes. The rest were found by audits, checks and drills, typically a day or more after they started, which is the reason for the heartbeats, policy tests and sign-off checks above. Each review ends with the guardrail that would have caught it.
 
@@ -240,7 +240,7 @@ Project Aether/
 ├── .github/
 │   ├── workflows/               # validate.yml, terraform-drift.yml
 │   └── dependabot.yml
-├── automation/kestra/flows/     # backup, Docker prune, Renovate notice, Telegram-approved deploy, flow sync
+├── automation/kestra/flows/     # backup, prune, Renovate notice, Telegram deploy, restore drill, digest, flow sync
 ├── docs/
 │   ├── README.md                # index of every document
 │   ├── adr/                     # 22 architecture decisions

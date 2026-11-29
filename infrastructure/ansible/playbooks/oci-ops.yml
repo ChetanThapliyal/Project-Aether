@@ -214,6 +214,16 @@
         mode: "0700"
       tags: [backup, restic, ops, offsite]
 
+    # The restore drill: run weekly by Kestra (aether.ops.oci-restore-drill) and by hand with
+    # `task dr:drill:oci`. One copy of the script, so both run the same thing.
+    - name: Deploy the restore drill script
+      ansible.builtin.copy:
+        src: ../../../scripts/dr-drill-oci.sh
+        dest: /opt/backup/dr-drill-oci.sh
+        owner: root
+        mode: "0700"
+      tags: [backup, restic, ops, drill]
+
     # FND-02: Kestra (aether.ops.restic-nightly) is the only scheduler.
     # Keep this task until the cron is gone everywhere, then delete it.
     - name: Remove legacy cron (Kestra restic-nightly is the only scheduler)

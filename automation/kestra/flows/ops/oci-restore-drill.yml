@@ -1,0 +1,67 @@
+id: oci-restore-drill
+namespace: aether.ops
+description: >
+  Weekly restore drill for the cloud host (DR Scenario 02), the same script as `task dr:drill:oci`:
+  check 5% of the restic repository, restore BookOrbit and Uptime Kuma's data into a scratch
+  directory, load the database into a throwaway Postgres with no network and compare tables and
+  row counts with live, check the Kuma database's integrity. Read-only to production. Sends the
+  result line to Telegram; success-only heartbeat to Uptime Kuma.
+labels:
+  managed-by: git-sync
+
+tasks:
+  - id: drill
+    type: io.kestra.plugin.scripts.shell.Commands
+    timeout: PT30M
+    taskRunner:
+      type: io.kestra.plugin.scripts.runner.docker.Docker
+      # Host networking: restic reaches object storage, the heartbeat reaches the edge Uptime Kuma over the tailnet.
+      networkMode: host
+      volumes:
+        - /var/run/docker.sock:/var/run/docker.sock
+        - /opt/backup:/opt/backup:ro   # restic.env and dr-drill-oci.sh (deployed by oci-ops.yml)
+    containerImage: docker:27-cli
+    env:
+      TG_TOKEN: "{{ secret('TELEGRAM_TOKEN') }}"
+      TG_CHAT: "{{ secret('TELEGRAM_CHAT_ID') }}"
+      PUSH_URL: "{{ secret('KUMA_DRILL_PUSH_URL') }}"
+    commands:
+      - |
+        set -eu
+        # The script needs bash, restic, python3 (with sqlite3), coreutils (join) and curl.
+        apk add --no-cache -q bash restic python3 coreutils curl
+        if ! bash /opt/backup/dr-drill-oci.sh > /tmp/drill.log 2>&1; then
+          # stderr is logged as errors, so the failure notice carries the drill's own last lines
+          tail -n 25 /tmp/drill.log >&2
+          exit 1
+        fi
+        cat /tmp/drill.log
+        line="$(grep '^DRILL OK' /tmp/drill.log | tail -n 1)"
+        [ -n "$line" ] || { echo "drill ended without its DRILL OK line" >&2; exit 1; }
+        curl -fsS -m 20 "https://api.telegram.org/bot${TG_TOKEN}/sendMessage" -o /dev/null \
+          --data-urlencode "chat_id=${TG_CHAT}" --data-urlencode "parse_mode=HTML" \
+          --data-urlencode "text=$(printf '<b>Weekly restore drill passed</b>\n<code>%s</code>' "$line")" \
+          || echo "WARN Telegram message failed (the drill itself passed)"
+        # ADR-017: success-only heartbeat; a failed or missed drill leaves the edge Uptime Kuma silent.
+        wget -q -T 10 -O /dev/null "$PUSH_URL" || echo "WARN heartbeat push failed (the drill itself passed)"
+
+triggers:
+  - id: weekly
+    type: io.kestra.plugin.core.trigger.Schedule
+    # Sunday 10:00 UTC: well away from the 03:00 UTC backup and the 04:00 UTC prune.
+    cron: "0 10 * * 0"
+    timezone: UTC
+
+errors:
+  - id: notify_failure
+    type: io.kestra.plugin.telegram.TelegramSend
+    token: "{{ secret('TELEGRAM_TOKEN') }}"
+    channel: "{{ secret('TELEGRAM_CHAT_ID') }}"
+    parseMode: HTML
+    payload: |
+      <b>Weekly restore drill failed</b>
+      Flow: <code>{{ flow.namespace }}/{{ flow.id }}</code>
+      Execution: <code>{{ execution.id }}</code>
+      Time: {{ now() }}
+      {% for entry in errorLogs() %}{% if loop.index < 3 %}
+      <code>{{ entry['message'] | abbreviate(200) | replace({'&': '&amp;'}) | replace({'<': '&lt;'}) | replace({'>': '&gt;'}) }}</code>{% endif %}{% endfor %}

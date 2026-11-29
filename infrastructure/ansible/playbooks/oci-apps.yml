@@ -601,6 +601,8 @@
           SECRET_KUMA_PRUNE_PUSH_URL={{ (kuma_push_base ~ '/' ~ kuma_push_tokens.oci_prune ~ '?status=up&msg=OK') | b64encode }}
           SECRET_KUMA_RENOVATE_PUSH_URL={{ (kuma_push_base ~ '/' ~ kuma_push_tokens.oci_renovate ~ '?status=up&msg=OK') | b64encode }}
           SECRET_KUMA_DEPLOY_PUSH_URL={{ (kuma_push_base ~ '/' ~ kuma_push_tokens.oci_deploy ~ '?status=up&msg=OK') | b64encode }}
+          SECRET_KUMA_DRILL_PUSH_URL={{ (kuma_push_base ~ '/' ~ kuma_push_tokens.oci_drill ~ '?status=up&msg=OK') | b64encode }}
+          SECRET_KUMA_DIGEST_PUSH_URL={{ (kuma_push_base ~ '/' ~ kuma_push_tokens.oci_digest ~ '?status=up&msg=OK') | b64encode }}
         dest: "{{ app_base_dir }}/kestra/.env"
         owner: "{{ app_user }}"
         group: "{{ app_user }}"
