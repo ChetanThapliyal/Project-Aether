@@ -46,6 +46,7 @@ tasks:
         TAB="$(printf '\t')"
         mkdir -p "$STATE"; touch "$STATE/announced"
         FAILED=0
+        NETERR=0   # a transient error from GitHub or Telegram: retried, and only fatal after 3 runs in a row
 
         esc() { sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g'; }
         send() {   # $1 = HTML text, $2 = optional inline keyboard JSON
@@ -121,7 +122,7 @@ tasks:
           app_cfg "$app" || continue
           cur="$APPS_DIR/$app/docker-compose.yml"
           [ -f "$cur" ] || { echo "skip $app: not deployed here"; continue; }
-          fetch_desired "$app" "/tmp/$app.desired"
+          fetch_desired "$app" "/tmp/$app.desired" || { echo "WARN could not fetch $app from GitHub; next run tries again"; NETERR=1; continue; }
           cmp -s "$cur" "/tmp/$app.desired" && continue
           hash="$(sha256sum "/tmp/$app.desired" | cut -c1-10)"
           diff -u "$cur" "/tmp/$app.desired" | grep -E '^[-+][^-+]' > "/tmp/$app.changes" || true
@@ -145,7 +146,8 @@ tasks:
           left="$(( END - $(date +%s) ))"; [ "$left" -gt 50 ] && left=50
           OFFSET="$(cat "$STATE/offset" 2>/dev/null || echo 0)"
           curl -fsS -m "$((left + 25))" -G "$TG/getUpdates" -o /tmp/updates.json \
-            --data-urlencode "offset=$OFFSET" --data-urlencode "timeout=$left" --data-urlencode 'allowed_updates=["callback_query"]'
+            --data-urlencode "offset=$OFFSET" --data-urlencode "timeout=$left" --data-urlencode 'allowed_updates=["callback_query"]' \
+            || { echo "WARN Telegram poll failed; retrying"; NETERR=1; sleep 5; continue; }
           jq -c '.result[]' /tmp/updates.json > /tmp/updates.jsonl || true
           last="$(jq -r '[.result[].update_id] | max // empty' /tmp/updates.json)"
           if [ -z "$last" ]; then sleep 1; continue; fi
@@ -165,7 +167,7 @@ tasks:
             case " $DEPLOY_APPS " in *" $app "*) ;; *) answer "$cid" "Unknown app"; continue ;; esac
             if [ "$kind" = "s" ]; then answer "$cid" "Skipped"; unbutton "$mid"; continue; fi
             [ "$kind" = "d" ] || { answer "$cid" "Unknown action"; continue; }
-            fetch_desired "$app" "/tmp/$app.desired"
+            fetch_desired "$app" "/tmp/$app.desired" || { answer "$cid" "Could not reach GitHub; tap again in a minute"; NETERR=1; continue; }
             now="$(sha256sum "/tmp/$app.desired" | cut -c1-10)"
             if [ "$now" != "$hash" ]; then answer "$cid" "This update changed; wait for a new message"; unbutton "$mid"; continue; fi
             if cmp -s "$APPS_DIR/$app/docker-compose.yml" "/tmp/$app.desired"; then answer "$cid" "Already deployed"; unbutton "$mid"; continue; fi
@@ -184,6 +186,13 @@ tasks:
 
         # A failed deploy fails the run (no heartbeat, so it pages). Otherwise ADR-017 success-only heartbeat.
         [ "$FAILED" -eq 0 ] || exit 1
+        # One network blip is normal (a 502 from Telegram failed a run on 28 Nov). Errors in 3 runs in a row are an outage: fail, so it pages.
+        if [ "$NETERR" -eq 1 ]; then
+          n="$(( $(cat "$STATE/neterr" 2>/dev/null || echo 0) + 1 ))"; echo "$n" > "$STATE/neterr"
+          [ "$n" -lt 3 ] || { echo "ERROR: GitHub or Telegram unreachable in $n runs in a row"; exit 1; }
+        else
+          echo 0 > "$STATE/neterr"
+        fi
         if [ -n "${PUSH_URL:-}" ]; then wget -q -T 10 -O /dev/null "$PUSH_URL" || echo "WARN heartbeat push failed"; fi
 
 triggers:
