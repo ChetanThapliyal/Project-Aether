@@ -67,8 +67,8 @@ kdep = node(1620, 240, 236, 120, "Kestra · deploy", ["every 5 min: is main newe
 phone = (1620, 430, 236, 64); actor(*phone[:3], "Telegram", "Deploy now  ·  Skip")
 app = node(1620, 560, 236, 120, "Cloud host app", ["database dump first, then", "pull, recreate, health check;", "unhealthy: old version back"])
 knote = node(1620, 760, 236, 100, "Kestra · PR notice", ["hourly: a Telegram message", "for each new Renovate PR"])
-text(1748, 892, "Telegram deploy: the book app.", 13, DIM, 400, "middle")
-text(1748, 911, "Other apps: Ansible after the merge.", 13, DIM, 400, "middle")
+text(1748, 892, "Telegram deploy: most cloud host apps.", 13, DIM, 400, "middle")
+text(1748, 911, "Kestra, monitoring: Ansible after merge.", 13, DIM, 400, "middle")
 
 # ── by hand, and the keys ─────────────────────────────────────────────────────
 rect(40, 800, 380, 140, 14, PANEL, LINE)

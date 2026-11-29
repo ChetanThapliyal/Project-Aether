@@ -14,7 +14,11 @@ How an update reaches an app on the cloud host, what is automatic, and how to do
 
 ## What is on the allowlist
 
-`DEPLOY_APPS` in `automation/kestra/flows/ops/oci-deploy.yml` (today: `bookorbit`). An app can join when:
+`DEPLOY_APPS` in `automation/kestra/flows/ops/oci-deploy.yml`. Today: `bookorbit` (with a database dump first), `navidrome`, `nextexplorer`, `opengym` (both of its containers must be healthy), `dozzle`, `dockhand` and `uptimekuma`. Navidrome and Dozzle have health checks added in their compose files; the others ship one in the image.
+
+Not on it, on purpose: Kestra (the flow runs inside it and would restart itself mid-deploy), the monitoring stack (Prometheus, Loki, Alertmanager, Grafana: deployed together with `task ansible:oci:monitoring`), n8n, Anytype and database images. Those stay with Ansible after the merge.
+
+An app can join when:
 
 - its compose file is `legacy-docker/oci-services/<app>.yml` and is deployed to `/home/ubuntu/<app>/docker-compose.yml`;
 - its image is pinned in that compose file, not in SOPS (otherwise Renovate cannot see it);

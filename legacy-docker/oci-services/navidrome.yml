@@ -3,6 +3,13 @@ services:
     image: deluan/navidrome:0.64.2@sha256:38dc2727bfcfd5ede290f8ada114fc90368146f265ae4701ddddbcbe2a44ee52
     container_name: navidrome
     restart: unless-stopped
+    # The image has no health check; the Telegram-approved deploy waits for this one.
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "-T", "5", "http://127.0.0.1:4533/ping"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
     environment:
       - ND_SCANSCHEDULE=1h
       - ND_LOGLEVEL=info
