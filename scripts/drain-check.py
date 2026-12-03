@@ -7,7 +7,8 @@ pods and finished pods aside) it reports one of:
   fits <node>      the scheduler has room for its memory and CPU requests there
   preempts <pods>  no room, but its priority class evicts lower-priority pods there
   PENDING          no room and nothing it may preempt: down until the node is back
-  PINNED           its volume is local-path on this node: down until the node is back
+  PINNED           its volume is local-path on this node, or its node selector or
+                   required node affinity allows no other node: down until it is back
 
 It places pods highest priority first, as the scheduler will when they are all
 Pending at once, and only counts requests (as the scheduler does), not real usage.
@@ -59,6 +60,29 @@ def owner_kind(pod):
 
 def mib(b):
     return f"{b / 2**20:.0f}Mi"
+
+
+def may_run_on(pod, node_obj):
+    """The pod's nodeSelector and required node affinity allow this node.
+
+    Without this, controllers pinned to worker-02 by hostname showed "fits
+    k3s-worker-01" and then sat Pending through the 5.57 resize."""
+    labels = node_obj["metadata"].get("labels", {})
+    spec = pod["spec"]
+    if any(labels.get(k) != v for k, v in (spec.get("nodeSelector") or {}).items()):
+        return False
+    terms = (spec.get("affinity", {}).get("nodeAffinity", {})
+             .get("requiredDuringSchedulingIgnoredDuringExecution", {})
+             .get("nodeSelectorTerms", []))
+
+    def match(e):
+        op, val = e["operator"], labels.get(e["key"])
+        return {"In": lambda: val in e.get("values", []),
+                "NotIn": lambda: val not in e.get("values", []),
+                "Exists": lambda: e["key"] in labels,
+                "DoesNotExist": lambda: e["key"] not in labels}.get(op, lambda: True)()
+
+    return not terms or any(all(match(e) for e in t.get("matchExpressions", [])) for t in terms)
 
 
 def main():
@@ -128,15 +152,20 @@ def main():
             rows.append((name, pclass, r, "PINNED (local-path volume on this node)"))
             down += 1
             continue
+        allowed = [n for n in targets if may_run_on(p, nodes[n])]
+        if not allowed:
+            rows.append((name, pclass, r, "PINNED (node selector or affinity names this node)"))
+            down += 1
+            continue
         verdict = None
-        for n in targets:
+        for n in allowed:
             if all(free[n][k] >= r[k] for k in r):
                 for k in r:
                     free[n][k] -= r[k]
                 verdict = f"fits {n}"
                 break
         if verdict is None and prio_policy.get(pclass, "PreemptLowerPriority") != "Never":
-            for n in targets:
+            for n in allowed:
                 lower = sorted([v for v in victims[n] if v[0] < prio], key=lambda v: v[0])
                 gain, chosen = dict(free[n]), []
                 for vp, vpod, vr in lower:

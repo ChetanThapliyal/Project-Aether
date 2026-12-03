@@ -52,3 +52,11 @@ ADR-003: Kubernetes Distribution Selection (K3s vs Talos)
 - **Priority, corrected:** under memory pressure the kubelet evicts pods using more than their memory request first, then lower priority. A `platform` pod is therefore evicted last only while it stays within its request. Requests now match real use where they didn't: the tailnet gateway proxy went from 32 to 48 MiB, since it used 35. The Envoy data plane and the tailnet gateway proxy now carry `platform` too, as the class description always promised; before this, only the two databases did. MetalLB speakers went to a 64 MiB request and a 96 MiB limit, from 32 and 64 MiB, after measuring 58–63 MiB.
 - **Validation (19 Nov):** the live kubelet config on every node shows the reservations and all three eviction thresholds; all nodes Ready, all 25 apps Synced and Healthy, every app answers over HTTPS. The control-node restart briefly took the API down, and the Envoy Gateway controller exited cleanly and restarted when it lost its leader lease, as it does on any API outage. Envoy itself kept serving.
 - **Fitness function, revised:** the original "control plane VM under 1.5 GB idle" no longer holds. The K3s server alone uses about 1.3 GiB and the VM about 1.9 GiB. The reservation, not that target, is what protects it now. Review if the K3s server outgrows 1.5 GiB.
+- **Resize (2026-12-03):** the hypervisor went from 12 to 16 GB (an 8 GB module replacing a 4 GB one; memtest86+ clean first). The VMs were enlarged rather than adding a third worker: the host has 2 cores already carrying 6 vCPUs, each extra node costs about 1 GiB in reservations and DaemonSets, and the databases stay pinned to one worker by local-path anyway. The reservations above are unchanged, so all of the new memory is allocatable:
+
+  | Node | VM memory | Allocatable memory |
+  |------|-----------|--------------------|
+  | Workers | 3.5 → 5 GiB | 2.5 → 4.0 GiB |
+  | Control | 3 → 3.5 GiB | 0.96 → 1.4 GiB |
+
+  The apps namespace quota went from 2.5 to 5 GiB of requests (6 → 10 GiB of limits). The hypervisor keeps about 2 GiB for itself, with the ZFS ARC capped at 512 MiB.
