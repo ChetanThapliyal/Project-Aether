@@ -12,7 +12,7 @@ spec:
   source:
     repoURL: https://metallb.github.io/metallb
     chart: metallb
-    targetRevision: 0.14.8
+    targetRevision: 0.16.2
     helm:
       valuesObject:
         controller:
@@ -25,7 +25,14 @@ spec:
             limits:
               cpu: 100m
               memory: 128Mi   # HARD-18: OOMKilled at 64Mi in the DR-05 reconnect storm; idles ~52Mi
+        # L2 only, no BGP. 0.16 bundles the frr-k8s subchart and turns it on by
+        # default; 0.14 ran FRR as three sidecars in every speaker (30-40 Mi a
+        # node). Both off: the speaker is one container in native mode.
+        frrk8s:
+          enabled: false
         speaker:
+          frr:
+            enabled: false
           # A per-node agent: without it a node's LoadBalancer IPs aren't announced.
           # With no priority class it was preempted on worker-01 by pods moved there
           # by the first K3s upgrade's drain (20 Nov), and couldn't come back.
