@@ -76,6 +76,10 @@ spec:
             cpu: 50m
             memory: 64Mi
         replicas: 1
+        # One replica on the host network, pinned to one node: a rolling update's
+        # new pod can never get the port while the old one holds it (maxUnavailable
+        # 25% of 1 rounds to 0), so the 5.37.0 upgrade sat Pending. Recreate it.
+        updateStrategy: Recreate
   destination:
     server: https://kubernetes.default.svc
     namespace: monitoring
