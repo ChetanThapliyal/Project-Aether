@@ -23,7 +23,7 @@
 
 | Component | Status | Impact |
 |---|---|---|
-| **OCI workloads** | Down | Kestra, n8n, Affine, Blinko, BookOrbit, Anytype, Uptime Kuma (OCI), Prometheus, Grafana, Loki and the rest |
+| **OCI workloads** | Down | Kestra, n8n, BookOrbit, Anytype, Uptime Kuma (OCI), Prometheus, Grafana, Loki and the rest |
 | **Nightly backups** | Stopped | Kestra is the only scheduler, and it runs on this host |
 | **Homelab K3s** | Up | Cross-cloud scraping and log shipping pause |
 | **GCP DMZ** | Up | Keeps alerting |
