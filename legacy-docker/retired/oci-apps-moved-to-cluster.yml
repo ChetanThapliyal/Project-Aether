@@ -1,0 +1,219 @@
+# Archived 3 Dec 2026 (Phase 04 task 4.23): the oci-apps.yml task blocks of the four
+# apps that moved from the OCI host to the K3s cluster (IT-Tools M6, Blinko M2 and
+# AFFiNE M1 on 17 Nov, CouchDB M4 on 18 Nov). Nothing runs this file. The compose
+# files sit next to it; the oci_blinko_* and oci_couchdb_* secrets moved to
+# infrastructure/secrets/archived-oci-moved-apps.sops.yaml; the host directories were
+# archived to the hypervisor's ZFS pool (k8s-apps/_archive/oci-moved-apps), then deleted.
+# To restore one, see README.md here.
+
+- name: Archived task blocks (indented as they were under `tasks:` in oci-apps.yml)
+  hosts: none
+  tasks:
+
+    # ─── IT-Tools ───────────────────────────────────────────
+    - name: Create it-tools directories
+      file:
+        path: "{{ app_base_dir }}/it-tools"
+        state: directory
+        owner: "{{ app_user }}"
+        group: "{{ app_user }}"
+      tags: [it-tools, apps]
+
+    - name: Copy it-tools compose file
+      copy:
+        src: ../../../legacy-docker/oci-services/it-tools.yml
+        dest: "{{ app_base_dir }}/it-tools/docker-compose.yml"
+        owner: "{{ app_user }}"
+        group: "{{ app_user }}"
+      tags: [it-tools, apps]
+
+    # M6 (17 Nov 2026): IT-Tools moved to the cluster (it-tools.lab). Kept stopped
+    # for 7 days, then this block, the compose file and the directory go (4.23).
+    - name: Keep it-tools stopped (moved to the cluster)
+      community.docker.docker_compose_v2:
+        project_src: "{{ app_base_dir }}/it-tools"
+        state: stopped
+        pull: missing   # images are pinned by digest (FND-09)
+      tags: [it-tools, apps]
+
+    # ─── Blinko ─────────────────────────────────────────────
+    - name: Create blinko directories
+      file:
+        path: "{{ item }}"
+        state: directory
+        owner: "{{ app_user }}"
+        group: "{{ app_user }}"
+      loop:
+        - "{{ app_base_dir }}/blinko"
+        - "{{ app_base_dir }}/blinko/data"
+      tags: [blinko, apps]
+
+    - name: Set blinko postgres permissions
+      file:
+        path: "{{ app_base_dir }}/blinko/db"
+        state: directory
+        owner: "999"
+        group: "999"
+      tags: [blinko, apps]
+
+    - name: Copy blinko env file
+      copy:
+        content: |
+          NODE_ENV={{ oci_blinko_node_env }}
+          NEXTAUTH_URL={{ oci_blinko_nextauth_url }}
+          NEXT_PUBLIC_BASE_URL={{ oci_blinko_next_public_base_url }}
+          NEXTAUTH_SECRET={{ oci_blinko_nextauth_secret }}
+          POSTGRES_USER={{ oci_blinko_postgres_user }}
+          POSTGRES_PASSWORD={{ oci_blinko_postgres_password }}
+          POSTGRES_DB={{ oci_blinko_postgres_db }}
+          DATABASE_URL={{ oci_blinko_database_url }}
+        dest: "{{ app_base_dir }}/blinko/.env"
+        owner: "{{ app_user }}"
+        group: "{{ app_user }}"
+        mode: "0600"
+      no_log: true
+      tags: [blinko, apps]
+
+    - name: Copy blinko compose file
+      copy:
+        src: ../../../legacy-docker/oci-services/blinko.yml
+        dest: "{{ app_base_dir }}/blinko/docker-compose.yml"
+        owner: "{{ app_user }}"
+        group: "{{ app_user }}"
+      tags: [blinko, apps]
+
+    # M2 (17 Nov 2026): Blinko moved to the cluster (blinko.lab), data restored with
+    # identical row counts. App and database kept stopped and intact for 7 days, then
+    # this block, the compose file and the directory go after a final backup (4.23).
+    - name: Keep blinko stopped (moved to the cluster)
+      community.docker.docker_compose_v2:
+        project_src: "{{ app_base_dir }}/blinko"
+        state: stopped
+      tags: [blinko, apps]
+
+    # ─── CouchDB (Obsidian LiveSync) ────────────────────────
+    - name: Create couchdb directories
+      file:
+        path: "{{ item }}"
+        state: directory
+        owner: "5984"
+        group: "5984"
+      loop:
+        - "{{ app_base_dir }}/couchdb"
+        - "{{ app_base_dir }}/couchdb/data"
+        - "{{ app_base_dir }}/couchdb/etc"
+        - "{{ app_base_dir }}/couchdb/etc/local.d"
+      tags: [couchdb, apps]
+
+    - name: Copy couchdb compose file
+      copy:
+        src: ../../../legacy-docker/oci-services/couchdb.yml
+        dest: "{{ app_base_dir }}/couchdb/docker-compose.yml"
+        owner: "{{ app_user }}"
+        group: "{{ app_user }}"
+      tags: [couchdb, apps]
+
+    - name: Copy couchdb env file
+      copy:
+        content: |
+          COUCHDB_USER={{ oci_couchdb_user }}
+          COUCHDB_PASSWORD={{ oci_couchdb_password }}
+        dest: "{{ app_base_dir }}/couchdb/.env"
+        owner: "{{ app_user }}"
+        group: "{{ app_user }}"
+        mode: "0600"
+      no_log: true
+      tags: [couchdb, apps]
+
+    # FND-15: CouchDB and its entrypoint write runtime values (the server uuid,
+    # the hashed admin) into local.d/docker.ini, the last file it reads. Owning
+    # that file meant every run dropped them, and a restart then minted a new
+    # uuid. Our settings live in 10-aether.ini, read before docker.ini; the
+    # copies once written to docker.ini are removed so they can't override it.
+    - name: Copy couchdb settings (CORS, request size, single node)
+      copy:
+        content: |
+          [couchdb]
+          single_node = true
+
+          [chttpd]
+          max_http_request_size = 4294967296
+          bind_address = 0.0.0.0
+
+          [cors]
+          credentials = true
+          origins = app://obsidian.md,capacitor://localhost,http://localhost
+          headers = accept, authorization, content-type, origin, referer
+          methods = GET, PUT, POST, HEAD, DELETE
+          max_age = 3600
+        dest: "{{ app_base_dir }}/couchdb/etc/local.d/10-aether.ini"
+        owner: "5984"
+        group: "5984"
+        mode: "0644"
+      register: couchdb_settings
+      tags: [couchdb, apps]
+
+    - name: Remove our old settings from couchdb's runtime file (keeps uuid and admins)
+      community.general.ini_file:
+        path: "{{ app_base_dir }}/couchdb/etc/local.d/docker.ini"
+        section: "{{ item.0 }}"
+        option: "{{ item.1 }}"
+        state: absent
+      loop:
+        - [couchdb, single_node]
+        - [chttpd, max_http_request_size]
+        - [chttpd, bind_address]
+        - [cors, credentials]
+        - [cors, origins]
+        - [cors, headers]
+        - [cors, methods]
+        - [cors, max_age]
+      register: couchdb_runtime_cleanup
+      tags: [couchdb, apps]
+
+    # M4 (18 Nov 2026): CouchDB moved to the cluster (couchdb.lab), fresh: the OCI copy
+    # held only system databases. Kept stopped for 7 days, then this block, the compose
+    # file, the directory and the oci_couchdb_* SOPS keys go (4.23).
+    - name: Keep couchdb stopped (moved to the cluster)
+      community.docker.docker_compose_v2:
+        project_src: "{{ app_base_dir }}/couchdb"
+        state: stopped
+      tags: [couchdb, apps]
+
+    # ─── AFFiNE (Knowledge Management) ─────────────────────
+    - name: Create affine directories
+      file:
+        path: "{{ item }}"
+        state: directory
+        owner: "{{ app_user }}"
+        group: "{{ app_user }}"
+      loop:
+        - "{{ app_base_dir }}/affine"
+        - "{{ app_base_dir }}/affine/data/storage"
+        - "{{ app_base_dir }}/affine/config"
+      tags: [affine, apps]
+
+    - name: Set affine postgres permissions
+      file:
+        path: "{{ app_base_dir }}/affine/data/postgres"
+        state: directory
+        owner: "999"
+        group: "999"
+      tags: [affine, apps]
+
+    - name: Copy affine compose file
+      copy:
+        src: ../../../legacy-docker/oci-services/affine.yml
+        dest: "{{ app_base_dir }}/affine/docker-compose.yml"
+        owner: "{{ app_user }}"
+        group: "{{ app_user }}"
+      tags: [affine, apps]
+
+    # M1 (17 Nov 2026): AFFiNE moved to the cluster (affine.lab), data restored with
+    # identical row counts. Kept stopped and intact for 7 days, then this block, the
+    # compose file and the directory go after a final backup (4.23).
+    - name: Keep affine stopped (moved to the cluster)
+      community.docker.docker_compose_v2:
+        project_src: "{{ app_base_dir }}/affine"
+        state: stopped
+      tags: [affine, apps]

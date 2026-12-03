@@ -20,7 +20,7 @@ services:
   # Uptime Kuma — Synthetic Monitoring
   # ---------------------------------------------------------------------------
   uptime-kuma:
-    image: louislam/uptime-kuma:2.5.11@sha256:7554dba313c84e44fee921ef3b5626ba1c711e412e82815e8c957517026112a9  # 2.5.11: GHSA-437w-j82f-9vjh fix
+    image: louislam/uptime-kuma:2.5.12@sha256:8e4b6bef96417ec98a35dc103c99cc64fc229a01e584e56d95d9004d2003c02a  # 2.5.11: GHSA-437w-j82f-9vjh fix
     container_name: uptime-kuma
     restart: unless-stopped
     ports:
@@ -61,7 +61,7 @@ services:
   # deny), and the tailnet policy lets only tag:oci in. Read-only view of the root
   # filesystem; the cap keeps it from competing with Kuma on a ~1 GB VM.
   node-exporter:
-    image: prom/node-exporter:v1.12.1@sha256:1b4e4438faca4dd7e001dd445d161a4a2091b0fededa84093b3a8dfeae1f1be0
+    image: prom/node-exporter:v1.13.1@sha256:7296504d4ada44b7d7ab4431e27e9f9900d8488f8d55842f4b12ae2704e16dfe
     container_name: node-exporter
     restart: unless-stopped
     network_mode: host

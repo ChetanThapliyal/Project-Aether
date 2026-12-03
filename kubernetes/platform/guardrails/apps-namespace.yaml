@@ -2,8 +2,9 @@
 # LimitRange: a container that sets no requests or limits gets these, so nothing
 # runs unbounded. ResourceQuota: a ceiling for the whole namespace, sized so the
 # apps can never take the memory the platform on the same workers needs
-# (each worker has ~2.5 GiB allocatable since 4.32; the platform requests ~1.8 GiB
-# of the 5 GiB). Limits may overcommit: eviction ranks apps before the platform.
+# (each worker has ~4 GiB allocatable since the 5.57 resize to 5 GiB VMs, ~8 GiB in
+# all; the platform requests ~2 GiB of it, leaving ~1 GiB for platform growth).
+# Limits may overcommit: eviction ranks apps before the platform.
 apiVersion: v1
 kind: LimitRange
 metadata:
@@ -24,8 +25,8 @@ metadata:
 spec:
   hard:
     requests.cpu: 1500m
-    requests.memory: 2560Mi   # M8 Paperless: 640 Mi app + 256 Mi nightly export
-    limits.memory: 6Gi
+    requests.memory: 5120Mi   # 5.57: was 2560Mi on 2.5 GiB workers
+    limits.memory: 10Gi       # 5.57: was 6Gi; ~1.25x the workers' allocatable, as before
     pods: "40"
     persistentvolumeclaims: "20"
     services.loadbalancers: "0"   # apps are reached through the gateway only

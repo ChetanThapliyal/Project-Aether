@@ -230,7 +230,7 @@ pages:
                   </div>
                   {{ end }}
                 </div>
-                <p class="ae-muted">Host memory runs high by design: three Kubernetes VMs share a 12 GB laptop.</p>
+                <p class="ae-muted">Host memory runs high by design: three Kubernetes VMs share a 16 GB laptop.</p>
               </div>
 
           # FND-22: how the estate fits together, which is also the path every
@@ -287,9 +287,9 @@ pages:
             source: |
               <div class="ae-section-head" id="architecture">Architecture</div>
               <div class="vitals-card">
-                <div class="section-title">The whole project · dashed boxes are planned</div>
+                <div class="section-title">The whole project · everything drawn runs today</div>
                 <div class="ae-diagram-scroll">
-                  <img class="ae-diagram ae-diagram-wide" src="/assets/aether-architecture.svg" width="1600" height="1040" loading="lazy" alt="Architecture of Project Aether: a public internet row, a Google Cloud DMZ, a private mesh, the on-prem Kubernetes home lab, the Oracle Cloud monitoring core, and the tools that manage it all as code. Dashed boxes are planned for the next two phases.">
+                  <img class="ae-diagram ae-diagram-wide" src="/assets/aether-architecture.svg" width="1600" height="1040" loading="lazy" alt="Architecture of Project Aether: a public internet row, a Google Cloud DMZ, a private mesh, the on-prem Kubernetes home lab, the Oracle Cloud monitoring core, and the tools that manage it all as code.">
                 </div>
               </div>
 
@@ -298,11 +298,11 @@ pages:
               <div class="vitals-card">
                 <div class="vitals-header">
                   <span class="vitals-title">How it is built</span>
-                  <span class="vitals-badge">DESIGN FACTS · 18 NOV 2026</span>
+                  <span class="vitals-badge">DESIGN FACTS · 3 DEC 2026</span>
                 </div>
                 <div class="bar-row"><span class="bar-name">Delivery</span><span class="ae-fact">ArgoCD app-of-apps tracking <code>main</code>; images and Helm charts pinned and kept current by Renovate; values linted in CI</span></div>
                 <div class="bar-row"><span class="bar-name">Edge</span><span class="ae-fact">Envoy Gateway; each app gets a public DNS name that resolves only on the mesh, with a Let's Encrypt certificate</span></div>
-                <div class="bar-row"><span class="bar-name">Apps</span><span class="ae-fact">Three apps moved over from the cloud host so far; one shared PostgreSQL and Redis, files on NFS from a snapshotted ZFS pool; non-root, read-only filesystems, outbound access opt-in per app</span></div>
+                <div class="bar-row"><span class="bar-name">Apps</span><span class="ae-fact">Six apps, four moved from the cloud host and two new; one shared PostgreSQL and Redis, files on NFS from a snapshotted ZFS pool; non-root, read-only filesystems, outbound access opt-in per app</span></div>
                 <div class="bar-row"><span class="bar-name">Security</span><span class="ae-fact">Tailnet roles with policy tests, default-deny NetworkPolicies, Secrets encrypted at rest, no public SSH, a strict content policy on this page</span></div>
                 <div class="bar-row"><span class="bar-name">Observability</span><span class="ae-fact">Prometheus, Loki (Grafana Alloy agents) and Alertmanager to Telegram, database exporters, an outside HTTPS check per app, plus a dead-man's switch</span></div>
                 <div class="bar-row"><span class="bar-name">Recovery</span><span class="ae-fact">Nightly etcd snapshots and app database dumps to ZFS, then an Object-Locked offsite bucket; restores of both drilled</span></div>
@@ -529,7 +529,7 @@ pages:
                     <span class="ae-dot {{ if eq $st 1 }}ae-ok{{ else if eq $st 2 }}ae-warn{{ else }}ae-bad{{ end }}"></span>
                     {{/* FND-21: display names only. Kuma names stay as they are: deploy-dmz.yml and provision_uk_public_feed.py match monitors by name. */}}
                     {{ $n := .String "name" }}
-                    <span class="ae-status-name">{{ if eq $n "OCI Nightly Restic Backup" }}Cloud host backup (nightly, restic){{ else if eq $n "Watchdog — OCI Alertmanager" }}Alerting pipeline heartbeat{{ else if eq $n "DR-02 etcd sync (Proxmox)" }}Cluster snapshot copied to ZFS{{ else if eq $n "DR-03 etcd restic (Proxmox)" }}Cluster snapshot backed up (restic){{ else if eq $n "DR-04 etcd → B2 (Proxmox)" }}Cluster snapshot offsite (Object-Locked){{ else if eq $n "OCI-02 OCI backup → B2 (Kestra)" }}Cloud host backup offsite (Object-Locked){{ else if eq $n "OCI — Bookorbit" }}App on the cloud host (Bookorbit){{ else if eq $n "Public feed — fresh (FND-20)" }}Live data feed for this page{{ else }}{{ $n }}{{ end }}</span>
+                    <span class="ae-status-name">{{ if eq $n "OCI Nightly Restic Backup" }}Cloud host backup (nightly, restic){{ else if eq $n "Watchdog — OCI Alertmanager" }}Alerting pipeline heartbeat{{ else if eq $n "DR-02 etcd sync (Proxmox)" }}Cluster snapshot copied to ZFS{{ else if eq $n "DR-03 etcd restic (Proxmox)" }}Cluster snapshot backed up (restic){{ else if eq $n "DR-04 etcd → B2 (Proxmox)" }}Cluster snapshot offsite (Object-Locked){{ else if eq $n "OCI-02 OCI backup → B2 (Kestra)" }}Cloud host backup offsite (Object-Locked){{ else if eq $n "OCI — Bookorbit" }}App on the cloud host (book app){{ else if eq $n "Public feed — fresh (FND-20)" }}Live data feed for this page{{ else }}{{ $n }}{{ end }}</span>
                     <span class="ae-status-meta">{{ if $tm }}last <span {{ $tm | parseTime "2006-01-02 15:04:05.000" | toRelativeTime }}></span> ago · {{ end }}<b>{{ $hb.JSON.Float (printf "uptimeList.%d_24" $id) | mul 100 | toInt }}%</b> 24 h</span>
                   </li>
                   {{ end }}
@@ -629,7 +629,7 @@ pages:
             template: |
               <div class="ae-hero">
                 <div class="ae-stat"><div class="ae-stat-label">Environments</div><div class="ae-stat-num">3</div><div class="ae-stat-sub">home lab, Oracle Cloud, Google Cloud</div></div>
-                <div class="ae-stat"><div class="ae-stat-label">Memory in the estate</div><div class="ae-stat-num">25<span>GB</span></div><div class="ae-stat-sub">12 home · 12 Oracle · 1 Google</div></div>
+                <div class="ae-stat"><div class="ae-stat-label">Memory in the estate</div><div class="ae-stat-num">29<span>GB</span></div><div class="ae-stat-sub">16 home · 12 Oracle · 1 Google</div></div>
                 <div class="ae-stat"><div class="ae-stat-label">Cloud bill</div><div class="ae-stat-num">₹0<span>/mo</span></div><div class="ae-stat-sub">always-free tiers on both clouds</div></div>
                 <div class="ae-stat"><div class="ae-stat-label">Apps under GitOps</div><div class="ae-stat-num">{{ .JSON.Int "cluster.apps_total" }}</div><div class="ae-stat-sub">{{ .JSON.Int "cluster.apps_ok" }} synced and healthy right now</div></div>
               </div>
@@ -641,7 +641,7 @@ pages:
                     <span class="vitals-badge">PROXMOX VE</span>
                   </div>
                   <p class="ae-note">A 2015 laptop running a three-node K3s cluster as VMs: one control plane, two workers. Backups land on a ZFS pool on a second disk.</p>
-                  <div class="ae-chips"><span>2 cores · 4 threads</span><span>12 GB RAM</span><span>SSD + 500 GB HDD</span></div>
+                  <div class="ae-chips"><span>2 cores · 4 threads</span><span>16 GB RAM</span><span>SSD + 500 GB HDD</span></div>
                   <div class="section-title">Live usage</div>
                       <div class="ae-bar-row">
                         <div class="ae-bar-label"><span>Host memory</span><small>VMs and hypervisor</small></div>
@@ -882,14 +882,11 @@ pages:
                 <div class="ae-backups-head">
                   <div>
                     <div class="ae-stat-label">Still changing</div>
-                    <div class="ae-stat-num">1<span>queued change</span></div>
-                    <div class="ae-stat-sub">the network isn't final; these land over the next phases</div>
+                    <div class="ae-stat-num">0<span>queued changes</span></div>
+                    <div class="ae-stat-sub">all five phases are done; what is drawn here is what runs</div>
                   </div>
                   <span class="vitals-badge">ROADMAP</span>
                 </div>
-                <ul class="ae-changes">
-                  <li><span class="ae-change-id">Apps</span><div><div class="ae-change-title">More apps on the cluster</div><div class="ae-change-text">Three apps already run behind the gateway with files on NFS from the home lab's ZFS pool. The rest follow in Phase 04, each with its own route and outside check.</div></div></li>
-                </ul>
               </div>
 
               <div class="ae-section-head">Decisions</div>
@@ -993,10 +990,10 @@ pages:
                       <a class="ae-carousel-btn" href="#ae-slide-5" aria-label="Next diagram">Next ›</a>
                     </nav>
                     <div class="ae-diagram-scroll">
-                      <img class="ae-diagram ae-diagram-wide" src="/assets/aether-flow-gitops.svg" width="1600" height="960" loading="lazy" alt="How a change is delivered. A push to main runs the same checks as the local hooks in GitHub Actions. GitHub sends a signed webhook through Cloudflare and the edge VM&#x27;s outbound tunnel to ArgoCD on the cluster, which refreshes only the apps whose files changed. Secrets stay encrypted in Git for two keys, and are decrypted inside the cluster with one of them. Hosts and machines are changed by hand with Ansible and Terraform, and a nightly job reports drift. On a fresh cluster the root app applies everything in sync waves, each healthy before the next: namespaces, operators, config, controllers, policies, databases, then apps.">
+                      <img class="ae-diagram ae-diagram-wide" src="/assets/aether-flow-gitops.svg" width="1900" height="960" loading="lazy" alt="How a change is delivered. A push to main runs the same checks as the local hooks in GitHub Actions. GitHub sends a signed webhook through Cloudflare and the edge VM&#x27;s outbound tunnel to ArgoCD on the cluster, which refreshes only the apps whose files changed. Secrets stay encrypted in Git for two keys, and are decrypted inside the cluster with one of them. Hosts and machines are changed by hand with Ansible and Terraform, and a nightly job reports drift. On a fresh cluster the root app applies everything in sync waves, each healthy before the next: namespaces, operators, config, controllers, policies, databases, then apps. Renovate opens a pull request once a release is three days old. Cluster updates wait for the operator to merge; cloud host app updates merge themselves when checks pass, then a scheduled job on the cloud host asks on Telegram and, on Deploy now, takes a database dump, updates the app and restores the old version if the new one is not healthy.">
                     </div>
                     <figcaption>
-                      <span>Delivery: a push is checked, then ArgoCD applies only what changed; secrets stay encrypted in Git.</span>
+                      <span>Delivery: a push is checked, then ArgoCD applies only what changed; secrets stay encrypted in Git; app updates ask on Telegram before they deploy.</span>
                       <span class="ae-carousel-links"><a href="https://github.com/ChetanThapliyal/Project-Aether/blob/main/docs/adr/007-secrets-management.md" target="_blank" rel="noreferrer">ADR-007 ↗</a> <a href="https://github.com/ChetanThapliyal/Project-Aether/blob/main/docs/adr/009-gitops-controller.md" target="_blank" rel="noreferrer">ADR-009 ↗</a> <a href="/assets/aether-flow-gitops.svg" target="_blank" rel="noreferrer">Full size ↗</a></span>
                     </figcaption>
                   </figure>
@@ -1035,7 +1032,7 @@ pages:
                       <a class="ae-carousel-btn" href="#ae-slide-8" aria-label="Next diagram">Next ›</a>
                     </nav>
                     <div class="ae-diagram-scroll">
-                      <img class="ae-diagram ae-diagram-wide" src="/assets/aether-flow-topology.svg" width="1600" height="910" loading="lazy" alt="The cluster&#x27;s layout. Three virtual machines share one laptop with 2 cores and 12 GB. The control plane runs the API server and the only etcd member and is tainted, so nothing else runs there. Worker 1 runs the mesh gateway, the Envoy proxy, most apps, Redis, and PostgreSQL and CouchDB, which are pinned there because their volumes are on that machine&#x27;s disk. Worker 2 runs ArgoCD, Paperless and the controllers. The hypervisor&#x27;s HDD holds a ZFS pool shared over NFS for app files and nightly dumps, snapshotted and sent offsite. Every workload is a single replica.">
+                      <img class="ae-diagram ae-diagram-wide" src="/assets/aether-flow-topology.svg" width="1600" height="910" loading="lazy" alt="The cluster&#x27;s layout. Three virtual machines share one laptop with 2 cores and 16 GB. The control plane runs the API server and the only etcd member and is tainted, so nothing else runs there. Worker 1 runs the mesh gateway, the Envoy proxy, most apps, Redis, and PostgreSQL and CouchDB, which are pinned there because their volumes are on that machine&#x27;s disk. Worker 2 runs ArgoCD, Paperless and the controllers. The hypervisor&#x27;s HDD holds a ZFS pool shared over NFS for app files and nightly dumps, snapshotted and sent offsite. Every workload is a single replica. A change from Git goes from ArgoCD to the API server on the control plane, and the kubelet on each node applies it.">
                     </div>
                     <figcaption>
                       <span>Cluster topology: three VMs on one laptop; the databases are pinned to one worker's disk, app files sit on the hypervisor's ZFS pool.</span>

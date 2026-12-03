@@ -23,7 +23,7 @@
 
 | Component | Status | Impact |
 |---|---|---|
-| **OCI workloads** | Down | Kestra, n8n, Affine, Blinko, BookOrbit, Anytype, Uptime Kuma (OCI), Prometheus, Grafana, Loki and the rest |
+| **OCI workloads** | Down | Kestra, n8n, BookOrbit, Anytype, Uptime Kuma (OCI), Prometheus, Grafana, Loki and the rest |
 | **Nightly backups** | Stopped | Kestra is the only scheduler, and it runs on this host |
 | **Homelab K3s** | Up | Cross-cloud scraping and log shipping pause |
 | **GCP DMZ** | Up | Keeps alerting |
@@ -184,6 +184,8 @@ Without touching running services:
 ```bash
 task dr:drill:oci
 ```
+
+The same script also runs every Sunday at 10:00 UTC as the Kestra flow `aether.ops.oci-restore-drill` (deployed to `/opt/backup/dr-drill-oci.sh` by `oci-ops.yml`), which sends its result line to Telegram and a heartbeat to the edge Uptime Kuma. First automated-recipe run, 29 Nov 2026: 191 tables and 38,587 rows matched live, 31 s.
 
 [`scripts/dr-drill-oci.sh`](../../../scripts/dr-drill-oci.sh) runs on the OCI host as root and:
 

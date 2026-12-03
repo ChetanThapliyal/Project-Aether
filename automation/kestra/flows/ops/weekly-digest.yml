@@ -1,0 +1,171 @@
+id: weekly-digest
+namespace: aether.ops
+description: >
+  Sunday 10:00 IST: one Telegram message with the week. What Renovate merged and what waits for a
+  human merge; cloud host apps still running an older image than main; the newest backup and offsite
+  copy; disk use; Kestra flows that failed this week; operator reminders due in the next two weeks.
+  Read-only everywhere (read-only GitHub token, docker inspect, restic and rclone listings).
+  Success-only heartbeat to Uptime Kuma.
+labels:
+  managed-by: git-sync
+
+tasks:
+  - id: digest
+    type: io.kestra.plugin.scripts.shell.Commands
+    timeout: PT15M
+    taskRunner:
+      type: io.kestra.plugin.scripts.runner.docker.Docker
+      networkMode: host   # restic and B2 listings, and the heartbeat over the tailnet
+      volumes:
+        - /var/run/docker.sock:/var/run/docker.sock
+        - /opt/backup:/opt/backup:ro                         # restic.env and b2-offsite.env
+        - /usr/local/bin/rclone:/usr/local/bin/rclone:ro     # the host's pinned rclone (INC-2026-020)
+    containerImage: docker:27-cli
+    env:
+      GIT_TOKEN: "{{ secret('GIT_TOKEN') }}"
+      TG_TOKEN: "{{ secret('TELEGRAM_TOKEN') }}"
+      TG_CHAT: "{{ secret('TELEGRAM_CHAT_ID') }}"
+      PUSH_URL: "{{ secret('KUMA_DIGEST_PUSH_URL') }}"
+    commands:
+      - |
+        set -eu
+        apk add --no-cache -q bash restic python3 py3-yaml curl
+        set -a; . /opt/backup/restic.env; . /opt/backup/b2-offsite.env; set +a
+        python3 - <<'PY'
+        import datetime as dt, json, os, re, shutil, subprocess, urllib.error, urllib.request, urllib.parse
+        import yaml
+
+        REPO = "ChetanThapliyal/Project-Aether"
+        now = dt.datetime.now(dt.timezone.utc)
+        week_ago = now - dt.timedelta(days=7)
+        out = []
+
+        def esc(s):
+            return str(s).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+        def gh(path, raw=False):
+            headers = {"Accept": "application/vnd.github.raw" if raw else "application/vnd.github+json"}
+            if os.environ.get("GIT_TOKEN"):   # the repo is public: without a token it still reads, at a lower rate limit
+                headers["Authorization"] = "Bearer " + os.environ["GIT_TOKEN"]
+            req = urllib.request.Request("https://api.github.com" + path, headers=headers)
+            with urllib.request.urlopen(req, timeout=30) as r:
+                body = r.read().decode()
+            return body if raw else json.loads(body)
+
+        def run(cmd):
+            return subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=300)
+
+        def when(ts):
+            return dt.datetime.fromisoformat(ts.replace("Z", "+00:00"))
+
+        # ── Renovate ────────────────────────────────────────────────────────────
+        try:
+            closed = gh(f"/repos/{REPO}/pulls?state=closed&per_page=50")
+            merged = [p for p in closed if p["user"]["login"] == "renovate[bot]" and p.get("merged_at") and when(p["merged_at"]) > week_ago]
+            opened = [p for p in gh(f"/repos/{REPO}/pulls?state=open&per_page=50") if p["user"]["login"] == "renovate[bot]"]
+            out.append(f"<b>Updates</b>: {len(merged)} merged this week, {len(opened)} open")
+            for p in opened:
+                labels = {l["name"] for l in p["labels"]}
+                age = (now - when(p["created_at"])).days
+                who = "waits for you" if "cluster" in labels or "oci" not in labels else "merges itself when CI passes"
+                out.append(f"• <a href=\"{p['html_url']}\">#{p['number']}</a> {esc(re.sub(r'^chore[(]deps[)]: (update )?', '', p['title'])[:70])} ({age} d, {who})")
+        except Exception as e:
+            out.append(f"<b>Updates</b>: could not read GitHub ({esc(e)})")
+
+        # ── cloud host apps behind main ─────────────────────────────────────────
+        behind, cache, unknown = [], {}, set()
+        for cid in run("docker ps -q").stdout.split():
+            info = json.loads(run(f"docker inspect {cid}").stdout or "[]")
+            if not info:
+                continue
+            name = info[0]["Name"].lstrip("/")
+            labels = info[0]["Config"].get("Labels") or {}
+            cfg, svc = labels.get("com.docker.compose.project.config_files", ""), labels.get("com.docker.compose.service")
+            m = re.match(r"/home/ubuntu/([^/]+)/docker-compose\.yml$", cfg)
+            if not (m and svc):
+                continue
+            app = m.group(1)
+            if app not in cache:
+                try:
+                    cache[app] = yaml.safe_load(gh(f"/repos/{REPO}/contents/legacy-docker/oci-services/{app}.yml?ref=main", raw=True))
+                except urllib.error.HTTPError as e:
+                    cache[app] = None
+                    if e.code != 404:   # 404: an app with no compose file in the repo; anything else means we don't know
+                        unknown.add(app)
+                except Exception:
+                    cache[app], _ = None, unknown.add(app)
+            want = ((cache[app] or {}).get("services", {}).get(svc) or {}).get("image", "")
+            have = info[0]["Config"]["Image"]
+            if want and "$" not in want and want != have:
+                short = lambda i: re.sub(r"@sha256:[0-9a-f]+", "", i)
+                behind.append(f"• {esc(name)}: running {esc(short(have))}, main has {esc(short(want))}")
+        out.append("<b>Cloud host apps behind main</b>: " + (str(len(behind)) if behind else "none" if not unknown else "unknown"))
+        out.extend(behind)
+        if unknown:
+            out.append("• could not check: " + esc(", ".join(sorted(unknown))))
+
+        # ── backups ─────────────────────────────────────────────────────────────
+        snap = run("restic snapshots --latest 1 --json --no-lock")
+        try:
+            t = json.loads(snap.stdout)[-1]["time"]
+            out.append(f"<b>Backup</b>: newest restic snapshot {esc(t[:16].replace('T', ' '))} UTC")
+        except Exception:
+            out.append("<b>Backup</b>: could not read the restic repository")
+        lst = run('rclone lsf --format "pt" ":b2:${B2_LOCKED_BUCKET}/oci/"')
+        objs = sorted(l for l in lst.stdout.splitlines() if l.strip())
+        out.append(f"<b>Offsite</b>: newest copy {esc(objs[-1].split(';')[0]) if objs else 'none found'}")
+
+        # ── disk and flows ──────────────────────────────────────────────────────
+        du = shutil.disk_usage("/opt/backup")
+        out.append(f"<b>Disk</b>: {du.used * 100 // du.total}% used, {du.free // 2**30} GiB free")
+        q = ("select value->>'flowId', count(*) from executions where value->'state'->>'current'='FAILED' "
+             f"and (value->'state'->>'startDate') > '{week_ago.isoformat()}' group by 1 order by 2 desc")
+        fails = run(f'docker exec kestra-postgres psql -U kestra -d kestra -At -F" " -c "{q}"').stdout.split("\n")
+        fails = [f for f in fails if f.strip()]
+        out.append("<b>Failed Kestra runs</b>: " + ("none" if not fails else ", ".join(esc(f.replace(" ", " ×")) for f in fails)))
+
+        # ── reminders due in the next 14 days (dates in UTC) ────────────────────
+        REMINDERS = [
+            ("2026-12-10", "Backblaze: check the bucket lifecycle (hidden copies really deleted, storage back near the free tier)"),
+            ("2026-12-20", "Backblaze: the five locked duplicates from INC-2026-018 should be gone; check storage"),
+            ("2026-12-31", "Cloud KMS: first automatic key rotation. Never disable an old key version before sops rotate"),
+            ("2027-02-01", "Quarterly: isolated cold restore of the cluster, and decrypt a secret with each SOPS key alone"),
+        ]
+        due = [(d, t) for d, t in REMINDERS if 0 <= (dt.date.fromisoformat(d) - now.date()).days <= 14]
+        if now.day <= 7:
+            due.append(("this month", "task tf:plan DIR=03-homelab (the homelab root isn't in the nightly drift check)"))
+        if due:
+            out.append("<b>Reminders</b>")
+            out.extend(f"• {esc(d)}: {esc(t)}" for d, t in due)
+
+        text = "<b>Aether weekly</b> · " + now.strftime("%d %b %Y") + "\n\n" + "\n".join(out)
+        if os.environ.get("DRY_RUN"):
+            print(text)
+        else:
+            data = urllib.parse.urlencode({"chat_id": os.environ["TG_CHAT"], "parse_mode": "HTML",
+                                           "disable_web_page_preview": "true", "text": text[:4000]}).encode()
+            urllib.request.urlopen("https://api.telegram.org/bot" + os.environ["TG_TOKEN"] + "/sendMessage", data=data, timeout=20).read()
+            print("sent", len(text), "characters")
+        PY
+        # ADR-017: success-only heartbeat.
+        if [ -n "${PUSH_URL:-}" ]; then wget -q -T 10 -O /dev/null "$PUSH_URL" || echo "WARN heartbeat push failed"; fi
+
+triggers:
+  - id: sunday
+    type: io.kestra.plugin.core.trigger.Schedule
+    cron: "30 4 * * 0"   # 04:30 UTC = 10:00 IST, after the 03:00 backup and the 04:00 prune
+    timezone: UTC
+
+errors:
+  - id: notify_failure
+    type: io.kestra.plugin.telegram.TelegramSend
+    token: "{{ secret('TELEGRAM_TOKEN') }}"
+    channel: "{{ secret('TELEGRAM_CHAT_ID') }}"
+    parseMode: HTML
+    payload: |
+      <b>Weekly digest failed</b>
+      Flow: <code>{{ flow.namespace }}/{{ flow.id }}</code>
+      Execution: <code>{{ execution.id }}</code>
+      Time: {{ now() }}
+      {% for entry in errorLogs() %}{% if loop.index < 3 %}
+      <code>{{ entry['message'] | abbreviate(200) | replace({'&': '&amp;'}) | replace({'<': '&lt;'}) | replace({'>': '&gt;'}) }}</code>{% endif %}{% endfor %}

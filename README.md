@@ -2,7 +2,7 @@
 
 <img src="docs/diagrams/banner.svg" alt="Project Aether: hybrid-cloud platform, run like production" width="100%">
 
-**A hybrid-cloud platform run to production standards: Kubernetes on a 12 GB laptop, two free-tier clouds, and a private mesh between them.**
+**A hybrid-cloud platform run to production standards: Kubernetes on a 16 GB laptop, two free-tier clouds, and a private mesh between them.**
 
 [![Live status](https://img.shields.io/badge/live%20status-status.chetan--thapliyal.cloud-EA580C?style=flat-square)](https://status.chetan-thapliyal.cloud)
 [![K3s](https://img.shields.io/badge/K3s-v1.36-326CE5?logo=kubernetes&logoColor=white&style=flat-square)](https://k3s.io)
@@ -50,7 +50,7 @@ How traffic moves through it, one flow at a time:
 
 | | On-prem home lab | Oracle Cloud (OCI) | Google Cloud (DMZ) |
 |---|---|---|---|
-| Hardware | HP laptop: i3-5005U, 12 GB RAM, SSD plus a 500 GB HDD | `VM.Standard.A1.Flex`: 2 ARM OCPU, 12 GB RAM | `e2-micro`: 2 shared vCPU, 1 GB RAM |
+| Hardware | HP laptop: i3-5005U, 16 GB RAM, SSD plus a 500 GB HDD | `VM.Standard.A1.Flex`: 2 ARM OCPU, 12 GB RAM | `e2-micro`: 2 shared vCPU, 1 GB RAM |
 | Platform | Proxmox VE, three Ubuntu VMs, K3s | Ubuntu, Docker Compose | Ubuntu, Docker Compose |
 | Role | Kubernetes cluster and GitOps | Monitoring, automation and applications | Outside observer and the public status page |
 | Exposure | Behind CGNAT, no port forwards | No inbound TCP | No public IPv4, no inbound TCP |
@@ -62,11 +62,11 @@ How traffic moves through it, one flow at a time:
 
 Proxmox VE runs three Ubuntu VMs cloned from a cloud-init template: one K3s control plane and two workers. Terraform creates them with the `bpg/proxmox` provider, and Ansible installs and configures K3s.
 
-The control plane uses embedded etcd on a single server. A three-server quorum would need about 4 GB more memory than the host has. The trade-off is explicit: after a control-plane loss the cluster is restored from a snapshot or rebuilt from Git, not failed over. The backup chain below exists to make that fast.
+The control plane uses embedded etcd on a single server. A three-server quorum would need two more control-plane VMs, about 7 GB, and the 16 GB host has under 2 GB left after the current three. The trade-off is explicit: after a control-plane loss the cluster is restored from a snapshot or rebuilt from Git, not failed over. The backup chain below exists to make that fast.
 
 On the cluster, the Tailscale operator publishes Envoy Gateway and ArgoCD on the mesh, and cert-manager issues a Let's Encrypt wildcard certificate for app names that resolve only on the mesh ([ADR-021](docs/adr/021-internal-dns-and-pki.md)). Databases use `local-path`; app files use NFS from the ZFS pool, and Longhorn was rejected for its memory footprint ([ADR-016](docs/adr/016-kubernetes-storage-strategy.md)).
 
-<img src="docs/diagrams/flow-topology.svg" alt="Cluster topology: three VMs on one laptop. The control plane runs the API server and etcd; worker 1 runs the gateway, most apps and the two databases, pinned there by their local-path volumes; worker 2 runs ArgoCD, Paperless and the controllers; app files and nightly dumps sit on the hypervisor's ZFS pool over NFS." width="100%">
+<img src="docs/diagrams/flow-topology.svg" alt="Cluster topology: three VMs on one laptop. The control plane runs the API server and etcd; worker 1 runs the gateway, most apps and the two databases, pinned there by their local-path volumes; worker 2 runs ArgoCD, Paperless and the controllers; app files and nightly dumps sit on the hypervisor's ZFS pool over NFS. A change from Git goes from ArgoCD to the API server, and the kubelet on each node applies it." width="100%">
 
 <img src="docs/diagrams/flow-app-request.svg" alt="How a request reaches an app: a wildcard DNS name returns an address that works only on the mesh, Envoy Gateway terminates HTTPS with a Let's Encrypt wildcard certificate, and default-deny network policies let each app reach only what it opts in to." width="100%">
 
@@ -78,13 +78,13 @@ A push triggers a signed GitHub webhook. It enters through Cloudflare, which adm
 
 KSOPS runs as a sidecar in the ArgoCD repo server and decrypts `*.sops.yaml` files while rendering. The bootstrap itself (the ArgoCD Helm release) is installed by `task k8s:bootstrap-argocd`, and `task argocd:drift` fails when the live release differs from Git. The layout and the rules for adding an app are in [`kubernetes/README.md`](kubernetes/README.md).
 
-<img src="docs/diagrams/flow-gitops.svg" alt="Delivery: a push to main is checked in CI, a signed webhook reaches ArgoCD through Cloudflare and the edge VM's outbound tunnel, ArgoCD applies only the apps whose files changed, and secrets stay encrypted in Git for two keys." width="100%">
+<img src="docs/diagrams/flow-gitops.svg" alt="Delivery: a push to main is checked in CI, a signed webhook reaches ArgoCD through Cloudflare and the edge VM's outbound tunnel, ArgoCD applies only the apps whose files changed, and secrets stay encrypted in Git for two keys. Cluster updates wait for a human merge; cloud host app updates merge themselves and ask on Telegram before they deploy." width="100%">
 
 ### Monitoring and automation core
 
 The Oracle Cloud host runs Prometheus, Loki, Alertmanager and Grafana. Keeping them off the cluster means monitoring survives a home lab outage, which has happened (the [hypervisor hang review](docs/incidents/INC-2026-012-hypervisor-hung-after-kernel-panic.md)). Prometheus scrapes the cluster nodes, ArgoCD and the hypervisor over the mesh. Grafana Alloy on every node ships logs to Loki. Alertmanager sends alerts to Telegram.
 
-Kestra is the operations scheduler ([ADR-017](docs/adr/017-automation-and-scheduling.md)), with flows synced from [`automation/kestra/flows/`](automation/kestra/flows/): the nightly backup, a weekly Docker prune, an hourly Telegram notice for each new Renovate pull request, a Telegram-approved deploy of merged image updates ([runbook](docs/runbooks/oci-app-updates.md)), and the flow sync itself. The same host runs the applications that have not moved to the cluster yet. Each one is published on the mesh by tsdproxy as its own node with a role tag: app, admin or probe.
+Kestra is the operations scheduler ([ADR-017](docs/adr/017-automation-and-scheduling.md)), with flows synced from [`automation/kestra/flows/`](automation/kestra/flows/): the nightly backup, a weekly Docker prune, an hourly Telegram notice for each new Renovate pull request, a Telegram-approved deploy of merged image updates ([runbook](docs/runbooks/oci-app-updates.md)), a weekly restore drill, a Sunday digest of the week on Telegram, and the flow sync itself. The same host also runs the applications that stay there by choice, such as the book and music apps. Each one is published on the mesh by tsdproxy as its own node with a role tag: app, admin or probe.
 
 <img src="docs/diagrams/flow-monitoring.svg" alt="Monitoring and alerting: Prometheus, Loki, Alertmanager and Grafana run on the cloud host, scrape and collect from every site over the mesh, alert to Telegram, and prove the alert path works with an always-firing Watchdog sent to the edge VM." width="100%">
 
@@ -117,14 +117,14 @@ The policy carries tests. Saving a change that would let the DMZ reach an admin 
 ## Security
 
 - **No inbound TCP from the internet** on any machine, and no host with public SSH. Break-glass SSH goes through Google's Identity-Aware Proxy, gated by IAM.
-- **One public path.** A Cloudflare tunnel, opened outbound by the DMZ, serves the status page and accepts signed GitHub webhooks on a single path. [ADR-004](docs/adr/004-network-access.md) lists every public entry point, including one legacy exception that is scheduled for removal.
+- **One public path.** A Cloudflare tunnel, opened outbound by the DMZ, serves the status page and accepts signed GitHub webhooks on a single path. [ADR-004](docs/adr/004-network-access.md) lists every public entry point, including one documented legacy exception.
 - **Secrets** are SOPS-encrypted for two independent recipients, an age key and a Cloud KMS key. Either one alone can decrypt, a pre-commit and CI check requires both on every file, and the rotation is written down ([runbook](docs/runbooks/sops-key-rotation.md)). A pre-commit hook and CI both reject a plaintext secret.
 - **Keyless CI.** GitHub Actions gets short-lived cloud credentials through workload identity federation, only from `main`, with read-only access to infrastructure state. The project holds no long-lived service-account keys, and every deploy of the status page counts them.
-- **Least privilege by default.** The DMZ's service account can create backup objects and cannot read, replace or delete them. Platform namespaces are default-deny, and only the Envoy proxy may reach application pods.
-- **Supply chain.** Container images are pinned by tag and digest. Renovate and Dependabot propose updates; database major versions are never proposed automatically.
+- **Least privilege by default.** The DMZ's service account can create backup objects and cannot read, replace or delete them. The app, database, gateway, certificate, monitoring and platform namespaces are default-deny in both directions, and only the Envoy proxy and the backup jobs may reach application pods.
+- **Supply chain.** Container images are pinned by tag and digest. Renovate and Dependabot propose updates. Cloud host app updates merge themselves once checks pass and then ask on Telegram before they deploy, with a database dump first and an automatic rollback; cluster updates and database images wait for a human merge, and database major versions are never proposed automatically.
 - **The public page** sends a strict Content-Security-Policy with per-page script hashes, and a deploy fails if the live headers differ from the repository.
 
-<img src="docs/diagrams/flow-secrets.svg" alt="Where secrets go: sixteen files encrypted in Git for an age key and a Cloud KMS key; ArgoCD decrypts with a copy of the age key for the cluster; Ansible decrypts in memory and writes host configuration; Terraform decrypts to a temporary file deleted on exit; the nightly drift check decrypts with KMS through a keyless login." width="100%">
+<img src="docs/diagrams/flow-secrets.svg" alt="Where secrets go: seventeen files encrypted in Git for an age key and a Cloud KMS key; ArgoCD decrypts with a copy of the age key for the cluster; Ansible decrypts in memory and writes host configuration; Terraform decrypts to a temporary file deleted on exit; the nightly drift check decrypts with KMS through a keyless login." width="100%">
 
 ## Reliability and recovery
 
@@ -143,7 +143,7 @@ Recovery targets are shown next to what has been proven. The live version, with 
 
 <img src="docs/diagrams/flow-backups.svg" alt="Backups and recovery: the cluster's etcd snapshot, the app databases and files, and the cloud host's data each take a nightly path to a second disk and an Object-Locked offsite bucket, and every stage reports a heartbeat only when it succeeds." width="100%">
 
-**Drills.** Six failure scenarios are written in [`docs/disaster-recovery/`](docs/disaster-recovery/): a mesh outage, loss of the cloud host, home lab hardware failure, loss of the age key, a DMZ rebuild, and losing a whole cloud account or the workstation. `task dr:drill:oci` and `task dr:drill:k8s` restore application databases into throwaway databases and compare them with the live ones, without touching production.
+**Drills.** Six failure scenarios are written in [`docs/disaster-recovery/`](docs/disaster-recovery/): a mesh outage, loss of the cloud host, home lab hardware failure, loss of the age key, a DMZ rebuild, and losing a whole cloud account or the workstation. `task dr:drill:oci` and `task dr:drill:k8s` restore application databases into throwaway databases and compare them with the live ones, without touching production. The cloud host's drill also runs every Sunday on its own and reports to Telegram.
 
 **Incidents.** Every real failure gets a blameless review in [`docs/incidents/`](docs/incidents/): 20 so far. When an alert caught the problem (6 times), the median time to detect was 12 minutes. The rest were found by audits, checks and drills, typically a day or more after they started, which is the reason for the heartbeats, policy tests and sign-off checks above. Each review ends with the guardrail that would have caught it.
 
@@ -185,15 +185,15 @@ These are operator commands, not a one-command demo. They assume mesh access, cl
 
 ## Status and roadmap
 
-The foundation, GitOps and platform phases are complete, and each was re-audited against the live systems and hardened afterwards. The applications and operations phases are nearly done: what remains is a memory upgrade for the laptop, a batch job for rendering video, shutting down the old app copies on the cloud host, and a final audit of every claim on this page.
+All five phases are complete. Each was re-audited against the live systems and hardened afterwards, and the project was signed off on 3 December 2026 after a last audit that checked every claim in this README and on the status page against the running systems. It stays in operation: the nightly backups, weekly drills, monthly checks and dependency updates keep running, and anything that breaks still gets a written review.
 
 | Phase | Scope | State |
 |---|---|---|
 | 01 | Foundation: Proxmox, K3s, the mesh, secrets, both clouds | Complete, hardened and signed off |
 | 02 | GitOps: ArgoCD, app-of-apps, KSOPS, CI validation, webhook delivery | Complete, hardened and signed off |
 | 03 | Platform: ingress, certificates, private access, monitoring, logging, backups, NetworkPolicies | Complete, hardened and signed off |
-| 04 | Applications: move apps from Oracle Cloud onto the cluster | Done apart from cleanup. Six apps run on the cluster (four moved, two new) with a shared database, files on NFS and nightly backups proven by restore. The old copies on the cloud host stay stopped for a week before they are removed |
-| 05 | CI, operations and recovery proof | Mostly done. Validation, drift detection and branch protection (no force-push or deletion on `main`), upgrade and maintenance runbooks, key rotation, timed rebuild drills and an offsite copy of the cloud host are live. Open: the memory upgrade, the render job and the final audit |
+| 04 | Applications: move apps from Oracle Cloud onto the cluster | Complete and signed off. Six apps run on the cluster (four moved, two new) with a shared database, files on NFS and nightly backups proven by restore. The old copies on the cloud host were archived and removed |
+| 05 | CI, operations and recovery proof | Complete and signed off. Validation, drift detection and branch protection (no force-push or deletion on `main`), upgrade and maintenance runbooks, key rotation, timed rebuild drills, an offsite copy of the cloud host, and the laptop's upgrade to 16 GB with resized VMs |
 
 ## Documentation
 
@@ -240,7 +240,7 @@ Project Aether/
 ├── .github/
 │   ├── workflows/               # validate.yml, terraform-drift.yml
 │   └── dependabot.yml
-├── automation/kestra/flows/     # backup, Docker prune, Renovate notice, Telegram-approved deploy, flow sync
+├── automation/kestra/flows/     # backup, prune, Renovate notice, Telegram deploy, restore drill, digest, flow sync
 ├── docs/
 │   ├── README.md                # index of every document
 │   ├── adr/                     # 22 architecture decisions

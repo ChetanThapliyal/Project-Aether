@@ -64,9 +64,16 @@ SCALARS = {
     # FND-21: finished job pods (Succeeded) never run again, so counting them
     # made "running / total" look like a fault forever.
     "pods_total": 'sum(kube_pod_status_phase{phase!="Succeeded"})',
-    # FND-22: delivery over the last week (counts only; Prometheus keeps 30 days)
-    "syncs_7d": "sum(increase(argocd_app_sync_total[7d])) or vector(0)",
-    "syncs_failed_7d": 'sum(increase(argocd_app_sync_total{phase!="Succeeded"}[7d])) or vector(0)',
+    # FND-22: delivery over the last week (counts only; Prometheus keeps 30 days).
+    # ArgoCD's counter lives in memory: after a controller restart an app's series only
+    # reappears at its next sync, already at 1, and increase() never sees that first step.
+    # So add the starting value of every series that was not there 7 days ago. With
+    # increase() alone the page said "0 syncs" after the 5.57 node drains (3 Dec 2026).
+    "syncs_7d": "(sum(increase(argocd_app_sync_total[7d])) or vector(0))"
+                " + (sum(min_over_time(argocd_app_sync_total[7d]) unless argocd_app_sync_total offset 7d) or vector(0))",
+    "syncs_failed_7d": '(sum(increase(argocd_app_sync_total{phase!="Succeeded"}[7d])) or vector(0))'
+                       ' + (sum(min_over_time(argocd_app_sync_total{phase!="Succeeded"}[7d])'
+                       ' unless argocd_app_sync_total offset 7d) or vector(0))',
     "targets_up": "count(up == 1)",
     "targets_total": "count(up)",
     "alerts_firing": 'count(ALERTS{alertstate="firing",alertname!="Watchdog"}) or vector(0)',

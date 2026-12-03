@@ -1,7 +1,7 @@
 # Node maintenance: drain, reboot, resize
 
 > **Scope:** Taking one K3s node, or the whole hypervisor, out of service for planned work (kernel updates, a VM resize, a RAM or hardware change) and bringing it back.
-> **Status:** Operational runbook, written 19 Nov 2026 against the 12 GB hypervisor. Rerun the capacity check in section 2 after the RAM upgrade; the procedure stays the same.
+> **Status:** Operational runbook, written 19 Nov 2026 against the 12 GB hypervisor; section 2 rechecked 3 Dec 2026 after the 16 GB upgrade (workers 5 GiB, control 3.5 GiB).
 > **Related:** [ArgoCD recovery](argocd-recovery.md) · [DR Scenario 03: Homelab Hardware Failure](../disaster-recovery/scenarios/03-homelab-hardware.md) · [ADR-022: app data and backups](../adr/022-app-data-storage-and-backups.md)
 
 ## 1. The cluster in one table
@@ -9,7 +9,7 @@
 | Node | VM | Runs | If it goes away |
 | --- | --- | --- | --- |
 | `k3s-control-01` (192.168.1.51) | 101 | The API server and the only etcd member. Tainted, so only CoreDNS, metrics-server and local-path-provisioner run there besides the DaemonSets | Running pods keep running and keep serving. Nothing can be scheduled, ArgoCD can't sync, `kubectl` fails. Draining it first moves CoreDNS to a worker, so in-cluster DNS keeps working |
-| `k3s-worker-01` (192.168.1.52) | 102 | **PostgreSQL and CouchDB, pinned here by their `local-path` volumes**, plus Redis, the Envoy gateway proxy, the tailnet gateway and most apps | Every app that uses PostgreSQL (AFFiNE, Blinko, Linkwarden, Paperless) and Obsidian sync (CouchDB) are down until it is back. **This is a planned outage, not a failover** |
+| `k3s-worker-01` (192.168.1.52) | 102 | **PostgreSQL and CouchDB, pinned here by their `local-path` volumes**, plus Redis, the Envoy gateway proxy, the tailnet gateway and most apps | Every app is unreachable until it is back: the gateway proxy is pinned here, and the apps that use PostgreSQL (AFFiNE, Blinko, Linkwarden, Paperless) and Obsidian sync (CouchDB) need its databases anyway. **This is a planned outage, not a failover** |
 | `k3s-worker-02` (192.168.1.53) | 103 | Paperless, ArgoCD, cert-manager, the Envoy Gateway controller, the MetalLB controller, the Tailscale operator | Running traffic is unaffected: these are controllers, and the gateway proxy itself is on worker-01. New certificates, new LoadBalancer IPs and new tailnet ingresses wait until it is back |
 
 Everything is a single replica and there are no PodDisruptionBudgets, so a drain evicts every pod on the node at once. App data on `nfs-zfs` (the hypervisor's ZFS pool) is not tied to a node: those pods start on whichever worker has room.
@@ -22,17 +22,17 @@ Priority classes decide who gets the room when it runs short: `platform` (Postgr
 scripts/drain-check.py k3s-worker-02
 ```
 
-It lists every pod that will move and says, from the memory and CPU requests, whether it **fits** on another node, **preempts** something there, stays **PENDING** until the node is back, or is **PINNED** by a local volume. It reads the cluster and changes nothing.
+It lists every pod that will move and says, from the memory and CPU requests and each pod's node selector, whether it **fits** on another node, **preempts** something there, stays **PENDING** until the node is back, or is **PINNED** to this node by a local volume or a `kubernetes.io/hostname` selector. It reads the cluster and changes nothing.
 
-On 19 Nov 2026 (workers at 3.5 GiB, about 2.5 GiB allocatable each), neither worker can hold the other's pods:
+Since 3 Dec 2026 (workers at 5 GiB, about 4 GiB allocatable each) every pod that is free to move fits on the other worker, with room to spare. What stays down is what is pinned on purpose:
 
 | Drain | Moves | Stays down until uncordon |
 | --- | --- | --- |
-| worker-02 | ArgoCD, CSI NFS controller, cert-manager webhook | **Paperless** (needs 640 Mi, 632 Mi free), cert-manager, cert-manager cainjector, Envoy Gateway controller, MetalLB controller, Tailscale operator, the ArgoCD tailnet ingress |
-| worker-01 | Redis, gateway proxy, tailnet gateway, AFFiNE, Blinko, IT-Tools, Linkwarden | PostgreSQL and CouchDB (pinned), kube-state-metrics. **Linkwarden preempts all four ArgoCD pods** on worker-02, which then stay Pending too |
+| worker-02 | AFFiNE, IT-Tools, Linkwarden, Paperless (when running) | The controllers, pinned to worker-02: ArgoCD, cert-manager, the Envoy Gateway controller, the MetalLB controller, the Tailscale operator and the ArgoCD tailnet ingress, the CSI NFS controller |
+| worker-01 | Any apps that happen to be there | PostgreSQL and CouchDB (local-path), and pinned to worker-01: Redis, the Envoy gateway proxy, the tailnet gateway, the database exporters, kube-state-metrics. **Every app is unreachable**: all traffic goes through the gateway proxy |
 | control-01 | CoreDNS, metrics-server, local-path-provisioner | nothing |
 
-None of that breaks anything that matters for a short window, but know it before you start. The 5.57 resize (workers to 5 GiB) is meant to make worker-02 hold everything that can move from worker-01; rerun the check afterwards and update this table.
+On 19 Nov (workers at 3.5 GiB) the check showed neither worker could hold the other's pods: Paperless would stay Pending through a worker-02 drain, and Linkwarden would preempt ArgoCD during a worker-01 drain. The resize removed both. Before 3 Dec the script ignored node selectors and reported the pinned pods as "fits".
 
 ## 3. Before any maintenance
 
@@ -73,7 +73,7 @@ kubectl wait --for=condition=Ready node/"$NODE" --timeout=10m
 kubectl uncordon "$NODE"
 ```
 
-Pending pods schedule onto it within seconds. Pods that moved stay where they are: the scheduler doesn't rebalance. **Put them back before the next drain** ([INC-2026-019](../incidents/INC-2026-019-upgrade-drain-preempted-node-agents.md)): with neither worker able to hold the other's pods, a node left full makes the next drain evict things. `kubectl cordon` the node a pod is on, delete the pod so it is recreated on the other node, then `kubectl uncordon`; cordoning evicts nothing. Paperless prefers worker-02 (a preference, not a rule) and only acts on it when it is next scheduled.
+Pending pods schedule onto it within seconds. Pods that moved stay where they are: the scheduler doesn't rebalance. **Put them back before the next drain** ([INC-2026-019](../incidents/INC-2026-019-upgrade-drain-preempted-node-agents.md)): a node left full can make the next drain preempt things, and on 19 Nov it did. `kubectl cordon` the node a pod is on, delete the pod so it is recreated on the other node, then `kubectl uncordon`; cordoning evicts nothing. Paperless prefers worker-02 (a preference, not a rule) and only acts on it when it is next scheduled.
 
 The per-node agents (MetalLB's speaker, node exporter, Alloy) run at `system-node-critical` since 20 Nov, so a crowded node evicts an app before them, never the other way round.
 

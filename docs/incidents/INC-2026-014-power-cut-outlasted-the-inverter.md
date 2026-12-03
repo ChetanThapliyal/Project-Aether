@@ -90,9 +90,7 @@ The home lab runs from an inverter with about six and a half hours of runtime at
 
 - Logs off the box (19 Nov, `proxmox-logging.yml`): Grafana Alloy, the same agent and version as on the cluster, reads the hypervisor's journal and sends each line to Loki on the cloud host as it is written. The next power loss leaves its last lines on another machine. A new tailnet grant allows the hypervisor to reach Loki and nothing else, and a policy test denies the Prometheus port next to it. The host can be quiet for more than half an hour, so a timer writes one line every 5 minutes, and the `LogShippingStalled` alert now covers the hypervisor as well as the cluster nodes. Verified: 21 services' logs arrived, and the heartbeat line showed up in Loki within seconds.
 
-Still open:
-
-- A memory test on the hypervisor, low priority: nothing points at memory, but a crash with no logs could not rule it out.
+- Memory test (3 Dec): memtest86+ ran for about two hours on the hypervisor after the 16 GB upgrade, with no errors, and no EDAC or machine-check errors were logged after boot. Memory is ruled out as far as a test can rule it out.
 
 Risk accepted (19 Nov): power. The inverter carries the home lab for six to seven hours, which covers most cuts for a one-person lab. A longer cut will take the lab down hard again, and this review shows the recovery: the cloud monitoring pages at once, the backup chain catches up on its own, and the runbook covers the BIOS step. No UPS or laptop battery for now. If the lab grows or starts serving other people, solar is the likely next step.
 

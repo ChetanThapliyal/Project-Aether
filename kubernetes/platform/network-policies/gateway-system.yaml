@@ -10,6 +10,9 @@
 #   Controller   ← the proxy on 18000 (xDS); the API server on 9443 (the
 #                  topology-injector webhook, failurePolicy Ignore)
 #                → API server, DNS
+#   certgen      → API server, DNS. The chart's pre-install/pre-upgrade hook Job
+#                  that writes the control-plane certs. It ran at install, before
+#                  these policies, so the first upgrade (1.10.0) found it blocked.
 #
 # Nothing scrapes 19001 (metrics). Kubelet probes come from the node itself,
 # which kube-router always allows.
@@ -88,6 +91,25 @@ spec:
         - { protocol: TCP, port: 9443 }
   egress:
     # The API server: its service address before DNAT and the control node after.
+    - to:
+        - ipBlock: { cidr: 10.43.0.1/32 }
+      ports:
+        - { protocol: TCP, port: 443 }
+    - to:
+        - ipBlock: { cidr: 192.168.1.51/32 }
+      ports:
+        - { protocol: TCP, port: 6443 }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: envoy-gateway-certgen
+  namespace: gateway-system
+spec:
+  podSelector:
+    matchLabels: { app: certgen }
+  policyTypes: [Ingress, Egress]
+  egress:
     - to:
         - ipBlock: { cidr: 10.43.0.1/32 }
       ports:
