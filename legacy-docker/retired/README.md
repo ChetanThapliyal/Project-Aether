@@ -7,7 +7,7 @@ Compose files of apps that used to run on the OCI host: six removed on 2026-11-1
 | Homepage | Replaced by Glance on the DMZ ([ADR-020](../../docs/adr/020-public-observability-data-diode.md)) |
 | Memos | Parked (its tasks were commented out of `oci-apps.yml`); not running |
 | Planka | Parked (its tasks were commented out of `oci-apps.yml`); not running |
-| Silverbullet | Parked (its tasks were commented out of `oci-apps.yml`); not running |
+| Silverbullet | Parked (its tasks were commented out of `oci-apps.yml`); not running. Its data directory was left on the host until 3 Dec 2026, then archived with the four below (`oci-silverbullet-2026-12-03.tar.gz`, SHA-256 `97644ce8632aeaa8682b9700b9e457957696d0ca06fef69c7ff56830a8ae1c71`) and deleted |
 | SiYuan | Replaced by AFFiNE |
 | Vikunja | Parked (its tasks were commented out of `oci-apps.yml`); not running |
 
