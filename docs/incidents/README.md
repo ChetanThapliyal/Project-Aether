@@ -36,6 +36,7 @@ Each review says how the problem was found. Five of the first seven came from au
 | [INC-2026-018](INC-2026-018-offsite-copy-filled-storage-cap.md) | 2026-11-20 | The first offsite copy of the cloud host uploaded itself five times and filled the backup account's storage cap | SEV3 | Verification check | Fixed and verified |
 | [INC-2026-019](INC-2026-019-upgrade-drain-preempted-node-agents.md) | 2026-11-20 | The first K3s upgrade's drains pushed a node's load-balancer agent off it and left pods queued behind each other | SEV3 | Verification check | Fixed and verified |
 | [INC-2026-020](INC-2026-020-offsite-copy-ran-in-a-container-without-its-tools.md) | 2026-11-25 | The cloud host's nightly offsite copy failed for four nights because the scheduler's container lacked its tools | SEV3 | Alert | Fixed and verified |
+| [INC-2026-021](INC-2026-021-chart-upgrades-stalled-on-old-assumptions.md) | 2026-12-03 | Two chart upgrades stalled: a host-network pod that can't roll, and an upgrade job the default-deny policy blocked | SEV3 | Verification check | Fixed and verified |
 
 ## Conventions
 
