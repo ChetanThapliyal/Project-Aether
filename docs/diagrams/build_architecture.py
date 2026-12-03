@@ -45,7 +45,7 @@ for x, y1, y2 in ((420, 336, 358), (470, 396, 430), (1252, 396, 430)):
     out.append(f'<line x1="{x}" y1="{y1}" x2="{x}" y2="{y2}" stroke="{MESH}" stroke-width="3"/>')
 
 # ── on-prem ───────────────────────────────────────────────────────────────────
-zone(40, 430, 870, 470, HOME, "ON-PREM", "home lab · Proxmox VE on one 2015 laptop (12 GB) · behind CGNAT")
+zone(40, 430, 870, 470, HOME, "ON-PREM", "home lab · Proxmox VE on one 2015 laptop (16 GB) · behind CGNAT")
 rect(60, 468, 600, 416, 10, "none", HOME, 1.5, opacity=None)
 text(76, 494, "K3s v1.36 · 1 control plane + 2 workers · embedded etcd", 15, TEXT, 600)
 y = 520

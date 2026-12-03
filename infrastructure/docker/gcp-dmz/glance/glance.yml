@@ -230,7 +230,7 @@ pages:
                   </div>
                   {{ end }}
                 </div>
-                <p class="ae-muted">Host memory runs high by design: three Kubernetes VMs share a 12 GB laptop.</p>
+                <p class="ae-muted">Host memory runs high by design: three Kubernetes VMs share a 16 GB laptop.</p>
               </div>
 
           # FND-22: how the estate fits together, which is also the path every
@@ -629,7 +629,7 @@ pages:
             template: |
               <div class="ae-hero">
                 <div class="ae-stat"><div class="ae-stat-label">Environments</div><div class="ae-stat-num">3</div><div class="ae-stat-sub">home lab, Oracle Cloud, Google Cloud</div></div>
-                <div class="ae-stat"><div class="ae-stat-label">Memory in the estate</div><div class="ae-stat-num">25<span>GB</span></div><div class="ae-stat-sub">12 home · 12 Oracle · 1 Google</div></div>
+                <div class="ae-stat"><div class="ae-stat-label">Memory in the estate</div><div class="ae-stat-num">29<span>GB</span></div><div class="ae-stat-sub">16 home · 12 Oracle · 1 Google</div></div>
                 <div class="ae-stat"><div class="ae-stat-label">Cloud bill</div><div class="ae-stat-num">₹0<span>/mo</span></div><div class="ae-stat-sub">always-free tiers on both clouds</div></div>
                 <div class="ae-stat"><div class="ae-stat-label">Apps under GitOps</div><div class="ae-stat-num">{{ .JSON.Int "cluster.apps_total" }}</div><div class="ae-stat-sub">{{ .JSON.Int "cluster.apps_ok" }} synced and healthy right now</div></div>
               </div>
@@ -641,7 +641,7 @@ pages:
                     <span class="vitals-badge">PROXMOX VE</span>
                   </div>
                   <p class="ae-note">A 2015 laptop running a three-node K3s cluster as VMs: one control plane, two workers. Backups land on a ZFS pool on a second disk.</p>
-                  <div class="ae-chips"><span>2 cores · 4 threads</span><span>12 GB RAM</span><span>SSD + 500 GB HDD</span></div>
+                  <div class="ae-chips"><span>2 cores · 4 threads</span><span>16 GB RAM</span><span>SSD + 500 GB HDD</span></div>
                   <div class="section-title">Live usage</div>
                       <div class="ae-bar-row">
                         <div class="ae-bar-label"><span>Host memory</span><small>VMs and hypervisor</small></div>
@@ -1035,7 +1035,7 @@ pages:
                       <a class="ae-carousel-btn" href="#ae-slide-8" aria-label="Next diagram">Next ›</a>
                     </nav>
                     <div class="ae-diagram-scroll">
-                      <img class="ae-diagram ae-diagram-wide" src="/assets/aether-flow-topology.svg" width="1600" height="910" loading="lazy" alt="The cluster&#x27;s layout. Three virtual machines share one laptop with 2 cores and 12 GB. The control plane runs the API server and the only etcd member and is tainted, so nothing else runs there. Worker 1 runs the mesh gateway, the Envoy proxy, most apps, Redis, and PostgreSQL and CouchDB, which are pinned there because their volumes are on that machine&#x27;s disk. Worker 2 runs ArgoCD, Paperless and the controllers. The hypervisor&#x27;s HDD holds a ZFS pool shared over NFS for app files and nightly dumps, snapshotted and sent offsite. Every workload is a single replica. A change from Git goes from ArgoCD to the API server on the control plane, and the kubelet on each node applies it.">
+                      <img class="ae-diagram ae-diagram-wide" src="/assets/aether-flow-topology.svg" width="1600" height="910" loading="lazy" alt="The cluster&#x27;s layout. Three virtual machines share one laptop with 2 cores and 16 GB. The control plane runs the API server and the only etcd member and is tainted, so nothing else runs there. Worker 1 runs the mesh gateway, the Envoy proxy, most apps, Redis, and PostgreSQL and CouchDB, which are pinned there because their volumes are on that machine&#x27;s disk. Worker 2 runs ArgoCD, Paperless and the controllers. The hypervisor&#x27;s HDD holds a ZFS pool shared over NFS for app files and nightly dumps, snapshotted and sent offsite. Every workload is a single replica. A change from Git goes from ArgoCD to the API server on the control plane, and the kubelet on each node applies it.">
                     </div>
                     <figcaption>
                       <span>Cluster topology: three VMs on one laptop; the databases are pinned to one worker's disk, app files sit on the hypervisor's ZFS pool.</span>

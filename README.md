@@ -2,7 +2,7 @@
 
 <img src="docs/diagrams/banner.svg" alt="Project Aether: hybrid-cloud platform, run like production" width="100%">
 
-**A hybrid-cloud platform run to production standards: Kubernetes on a 12 GB laptop, two free-tier clouds, and a private mesh between them.**
+**A hybrid-cloud platform run to production standards: Kubernetes on a 16 GB laptop, two free-tier clouds, and a private mesh between them.**
 
 [![Live status](https://img.shields.io/badge/live%20status-status.chetan--thapliyal.cloud-EA580C?style=flat-square)](https://status.chetan-thapliyal.cloud)
 [![K3s](https://img.shields.io/badge/K3s-v1.36-326CE5?logo=kubernetes&logoColor=white&style=flat-square)](https://k3s.io)
@@ -50,7 +50,7 @@ How traffic moves through it, one flow at a time:
 
 | | On-prem home lab | Oracle Cloud (OCI) | Google Cloud (DMZ) |
 |---|---|---|---|
-| Hardware | HP laptop: i3-5005U, 12 GB RAM, SSD plus a 500 GB HDD | `VM.Standard.A1.Flex`: 2 ARM OCPU, 12 GB RAM | `e2-micro`: 2 shared vCPU, 1 GB RAM |
+| Hardware | HP laptop: i3-5005U, 16 GB RAM, SSD plus a 500 GB HDD | `VM.Standard.A1.Flex`: 2 ARM OCPU, 12 GB RAM | `e2-micro`: 2 shared vCPU, 1 GB RAM |
 | Platform | Proxmox VE, three Ubuntu VMs, K3s | Ubuntu, Docker Compose | Ubuntu, Docker Compose |
 | Role | Kubernetes cluster and GitOps | Monitoring, automation and applications | Outside observer and the public status page |
 | Exposure | Behind CGNAT, no port forwards | No inbound TCP | No public IPv4, no inbound TCP |
@@ -62,7 +62,7 @@ How traffic moves through it, one flow at a time:
 
 Proxmox VE runs three Ubuntu VMs cloned from a cloud-init template: one K3s control plane and two workers. Terraform creates them with the `bpg/proxmox` provider, and Ansible installs and configures K3s.
 
-The control plane uses embedded etcd on a single server. A three-server quorum would need about 4 GB more memory than the host has. The trade-off is explicit: after a control-plane loss the cluster is restored from a snapshot or rebuilt from Git, not failed over. The backup chain below exists to make that fast.
+The control plane uses embedded etcd on a single server. A three-server quorum would need two more control-plane VMs, about 7 GB, and the 16 GB host has under 2 GB left after the current three. The trade-off is explicit: after a control-plane loss the cluster is restored from a snapshot or rebuilt from Git, not failed over. The backup chain below exists to make that fast.
 
 On the cluster, the Tailscale operator publishes Envoy Gateway and ArgoCD on the mesh, and cert-manager issues a Let's Encrypt wildcard certificate for app names that resolve only on the mesh ([ADR-021](docs/adr/021-internal-dns-and-pki.md)). Databases use `local-path`; app files use NFS from the ZFS pool, and Longhorn was rejected for its memory footprint ([ADR-016](docs/adr/016-kubernetes-storage-strategy.md)).
 
