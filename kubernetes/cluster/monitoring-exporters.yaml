@@ -12,7 +12,7 @@ spec:
   source:
     repoURL: https://prometheus-community.github.io/helm-charts
     chart: prometheus-node-exporter
-    targetRevision: 4.45.0
+    targetRevision: 4.60.1
     helm:
       valuesObject:
         priorityClassName: system-node-critical   # per-node agent; never preempted for app pods (20 Nov)
