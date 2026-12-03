@@ -136,7 +136,7 @@ def adrs(repo):
 def dr_scenarios(repo):
     out = []
     readme = (repo / "docs/disaster-recovery/README.md").read_text()
-    for m in re.finditer(r"^\| \[(\d{2}): ([^\]]+)\]\((scenarios/[^)]+)\) \| (SEV\d) \| ([^|]+) \|", readme, re.M):
+    for m in re.finditer(r"^\| \[(\d{2}): ([^\]]+)\]\((scenarios/[^)]+)\) \| (SEV\d(?:–SEV\d)?) \| ([^|]+) \|", readme, re.M):
         num, title, path, sev, drilled = m.groups()
         drilled = public(drilled)
         out.append({"num": num, "title": public(title), "severity": sev, "url": GH + "docs/disaster-recovery/" + path,

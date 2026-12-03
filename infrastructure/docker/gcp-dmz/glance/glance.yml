@@ -287,9 +287,9 @@ pages:
             source: |
               <div class="ae-section-head" id="architecture">Architecture</div>
               <div class="vitals-card">
-                <div class="section-title">The whole project · dashed boxes are planned</div>
+                <div class="section-title">The whole project · everything drawn runs today</div>
                 <div class="ae-diagram-scroll">
-                  <img class="ae-diagram ae-diagram-wide" src="/assets/aether-architecture.svg" width="1600" height="1040" loading="lazy" alt="Architecture of Project Aether: a public internet row, a Google Cloud DMZ, a private mesh, the on-prem Kubernetes home lab, the Oracle Cloud monitoring core, and the tools that manage it all as code. Dashed boxes are planned for the next two phases.">
+                  <img class="ae-diagram ae-diagram-wide" src="/assets/aether-architecture.svg" width="1600" height="1040" loading="lazy" alt="Architecture of Project Aether: a public internet row, a Google Cloud DMZ, a private mesh, the on-prem Kubernetes home lab, the Oracle Cloud monitoring core, and the tools that manage it all as code.">
                 </div>
               </div>
 
@@ -298,11 +298,11 @@ pages:
               <div class="vitals-card">
                 <div class="vitals-header">
                   <span class="vitals-title">How it is built</span>
-                  <span class="vitals-badge">DESIGN FACTS · 18 NOV 2026</span>
+                  <span class="vitals-badge">DESIGN FACTS · 3 DEC 2026</span>
                 </div>
                 <div class="bar-row"><span class="bar-name">Delivery</span><span class="ae-fact">ArgoCD app-of-apps tracking <code>main</code>; images and Helm charts pinned and kept current by Renovate; values linted in CI</span></div>
                 <div class="bar-row"><span class="bar-name">Edge</span><span class="ae-fact">Envoy Gateway; each app gets a public DNS name that resolves only on the mesh, with a Let's Encrypt certificate</span></div>
-                <div class="bar-row"><span class="bar-name">Apps</span><span class="ae-fact">Three apps moved over from the cloud host so far; one shared PostgreSQL and Redis, files on NFS from a snapshotted ZFS pool; non-root, read-only filesystems, outbound access opt-in per app</span></div>
+                <div class="bar-row"><span class="bar-name">Apps</span><span class="ae-fact">Six apps, four moved from the cloud host and two new; one shared PostgreSQL and Redis, files on NFS from a snapshotted ZFS pool; non-root, read-only filesystems, outbound access opt-in per app</span></div>
                 <div class="bar-row"><span class="bar-name">Security</span><span class="ae-fact">Tailnet roles with policy tests, default-deny NetworkPolicies, Secrets encrypted at rest, no public SSH, a strict content policy on this page</span></div>
                 <div class="bar-row"><span class="bar-name">Observability</span><span class="ae-fact">Prometheus, Loki (Grafana Alloy agents) and Alertmanager to Telegram, database exporters, an outside HTTPS check per app, plus a dead-man's switch</span></div>
                 <div class="bar-row"><span class="bar-name">Recovery</span><span class="ae-fact">Nightly etcd snapshots and app database dumps to ZFS, then an Object-Locked offsite bucket; restores of both drilled</span></div>
@@ -882,14 +882,11 @@ pages:
                 <div class="ae-backups-head">
                   <div>
                     <div class="ae-stat-label">Still changing</div>
-                    <div class="ae-stat-num">1<span>queued change</span></div>
-                    <div class="ae-stat-sub">the network isn't final; these land over the next phases</div>
+                    <div class="ae-stat-num">0<span>queued changes</span></div>
+                    <div class="ae-stat-sub">all five phases are done; what is drawn here is what runs</div>
                   </div>
                   <span class="vitals-badge">ROADMAP</span>
                 </div>
-                <ul class="ae-changes">
-                  <li><span class="ae-change-id">Apps</span><div><div class="ae-change-title">More apps on the cluster</div><div class="ae-change-text">Three apps already run behind the gateway with files on NFS from the home lab's ZFS pool. The rest follow in Phase 04, each with its own route and outside check.</div></div></li>
-                </ul>
               </div>
 
               <div class="ae-section-head">Decisions</div>

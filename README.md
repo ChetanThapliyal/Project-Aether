@@ -84,7 +84,7 @@ KSOPS runs as a sidecar in the ArgoCD repo server and decrypts `*.sops.yaml` fil
 
 The Oracle Cloud host runs Prometheus, Loki, Alertmanager and Grafana. Keeping them off the cluster means monitoring survives a home lab outage, which has happened (the [hypervisor hang review](docs/incidents/INC-2026-012-hypervisor-hung-after-kernel-panic.md)). Prometheus scrapes the cluster nodes, ArgoCD and the hypervisor over the mesh. Grafana Alloy on every node ships logs to Loki. Alertmanager sends alerts to Telegram.
 
-Kestra is the operations scheduler ([ADR-017](docs/adr/017-automation-and-scheduling.md)), with flows synced from [`automation/kestra/flows/`](automation/kestra/flows/): the nightly backup, a weekly Docker prune, an hourly Telegram notice for each new Renovate pull request, a Telegram-approved deploy of merged image updates ([runbook](docs/runbooks/oci-app-updates.md)), a weekly restore drill, a Sunday digest of the week on Telegram, and the flow sync itself. The same host runs the applications that have not moved to the cluster yet. Each one is published on the mesh by tsdproxy as its own node with a role tag: app, admin or probe.
+Kestra is the operations scheduler ([ADR-017](docs/adr/017-automation-and-scheduling.md)), with flows synced from [`automation/kestra/flows/`](automation/kestra/flows/): the nightly backup, a weekly Docker prune, an hourly Telegram notice for each new Renovate pull request, a Telegram-approved deploy of merged image updates ([runbook](docs/runbooks/oci-app-updates.md)), a weekly restore drill, a Sunday digest of the week on Telegram, and the flow sync itself. The same host also runs the applications that stay there by choice, such as the book and music apps. Each one is published on the mesh by tsdproxy as its own node with a role tag: app, admin or probe.
 
 <img src="docs/diagrams/flow-monitoring.svg" alt="Monitoring and alerting: Prometheus, Loki, Alertmanager and Grafana run on the cloud host, scrape and collect from every site over the mesh, alert to Telegram, and prove the alert path works with an always-firing Watchdog sent to the edge VM." width="100%">
 
@@ -117,14 +117,14 @@ The policy carries tests. Saving a change that would let the DMZ reach an admin 
 ## Security
 
 - **No inbound TCP from the internet** on any machine, and no host with public SSH. Break-glass SSH goes through Google's Identity-Aware Proxy, gated by IAM.
-- **One public path.** A Cloudflare tunnel, opened outbound by the DMZ, serves the status page and accepts signed GitHub webhooks on a single path. [ADR-004](docs/adr/004-network-access.md) lists every public entry point, including one legacy exception that is scheduled for removal.
+- **One public path.** A Cloudflare tunnel, opened outbound by the DMZ, serves the status page and accepts signed GitHub webhooks on a single path. [ADR-004](docs/adr/004-network-access.md) lists every public entry point, including one documented legacy exception.
 - **Secrets** are SOPS-encrypted for two independent recipients, an age key and a Cloud KMS key. Either one alone can decrypt, a pre-commit and CI check requires both on every file, and the rotation is written down ([runbook](docs/runbooks/sops-key-rotation.md)). A pre-commit hook and CI both reject a plaintext secret.
 - **Keyless CI.** GitHub Actions gets short-lived cloud credentials through workload identity federation, only from `main`, with read-only access to infrastructure state. The project holds no long-lived service-account keys, and every deploy of the status page counts them.
-- **Least privilege by default.** The DMZ's service account can create backup objects and cannot read, replace or delete them. Platform namespaces are default-deny, and only the Envoy proxy may reach application pods.
+- **Least privilege by default.** The DMZ's service account can create backup objects and cannot read, replace or delete them. The app, database, gateway, certificate, monitoring and platform namespaces are default-deny in both directions, and only the Envoy proxy and the backup jobs may reach application pods.
 - **Supply chain.** Container images are pinned by tag and digest. Renovate and Dependabot propose updates. Cloud host app updates merge themselves once checks pass and then ask on Telegram before they deploy, with a database dump first and an automatic rollback; cluster updates and database images wait for a human merge, and database major versions are never proposed automatically.
 - **The public page** sends a strict Content-Security-Policy with per-page script hashes, and a deploy fails if the live headers differ from the repository.
 
-<img src="docs/diagrams/flow-secrets.svg" alt="Where secrets go: sixteen files encrypted in Git for an age key and a Cloud KMS key; ArgoCD decrypts with a copy of the age key for the cluster; Ansible decrypts in memory and writes host configuration; Terraform decrypts to a temporary file deleted on exit; the nightly drift check decrypts with KMS through a keyless login." width="100%">
+<img src="docs/diagrams/flow-secrets.svg" alt="Where secrets go: seventeen files encrypted in Git for an age key and a Cloud KMS key; ArgoCD decrypts with a copy of the age key for the cluster; Ansible decrypts in memory and writes host configuration; Terraform decrypts to a temporary file deleted on exit; the nightly drift check decrypts with KMS through a keyless login." width="100%">
 
 ## Reliability and recovery
 
@@ -185,15 +185,15 @@ These are operator commands, not a one-command demo. They assume mesh access, cl
 
 ## Status and roadmap
 
-The foundation, GitOps and platform phases are complete, and each was re-audited against the live systems and hardened afterwards. The applications and operations phases are nearly done: what remains is a memory upgrade for the laptop, a batch job for rendering video, shutting down the old app copies on the cloud host, and a final audit of every claim on this page.
+All five phases are complete. Each was re-audited against the live systems and hardened afterwards, and the project was signed off on 3 December 2026 after a last audit that checked every claim in this README and on the status page against the running systems. It stays in operation: the nightly backups, weekly drills, monthly checks and dependency updates keep running, and anything that breaks still gets a written review.
 
 | Phase | Scope | State |
 |---|---|---|
 | 01 | Foundation: Proxmox, K3s, the mesh, secrets, both clouds | Complete, hardened and signed off |
 | 02 | GitOps: ArgoCD, app-of-apps, KSOPS, CI validation, webhook delivery | Complete, hardened and signed off |
 | 03 | Platform: ingress, certificates, private access, monitoring, logging, backups, NetworkPolicies | Complete, hardened and signed off |
-| 04 | Applications: move apps from Oracle Cloud onto the cluster | Done apart from cleanup. Six apps run on the cluster (four moved, two new) with a shared database, files on NFS and nightly backups proven by restore. The old copies on the cloud host stay stopped for a week before they are removed |
-| 05 | CI, operations and recovery proof | Mostly done. Validation, drift detection and branch protection (no force-push or deletion on `main`), upgrade and maintenance runbooks, key rotation, timed rebuild drills and an offsite copy of the cloud host are live. Open: the memory upgrade, the render job and the final audit |
+| 04 | Applications: move apps from Oracle Cloud onto the cluster | Complete and signed off. Six apps run on the cluster (four moved, two new) with a shared database, files on NFS and nightly backups proven by restore. The old copies on the cloud host were archived and removed |
+| 05 | CI, operations and recovery proof | Complete and signed off. Validation, drift detection and branch protection (no force-push or deletion on `main`), upgrade and maintenance runbooks, key rotation, timed rebuild drills, an offsite copy of the cloud host, and the laptop's upgrade to 16 GB with resized VMs |
 
 ## Documentation
 

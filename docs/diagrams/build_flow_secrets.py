@@ -26,7 +26,7 @@ leg = legend([("to the cluster", K8S), ("to the hosts", ANS), ("to Terraform", T
 op = (40, 110, 220, 64); actor(*op[:3], "Operator", "edits with sops, pushes")
 rect(300, 96, 800, 254, 14, PANEL, LINE, 2)
 label(320, 122, "GITHUB · PUBLIC REPOSITORY")
-git = node(360, 134, 310, 92, "16 encrypted files", ["values encrypted, key names readable,", "each one for both keys"])
+git = node(360, 134, 310, 92, "17 encrypted files", ["values encrypted, key names readable,", "each one for both keys"])
 drift = node(700, 134, 380, 92, "Actions · nightly drift check", ["keyless login to Google (OIDC),", "decrypts with KMS, plans, never applies"])
 chips(360, 244, 1090, ["9 Kubernetes Secrets", "2 Ansible files", "4 Terraform files", "tailnet policy"])
 text(360, 310, "Pre-commit and CI refuse plaintext, a token that looks real, and a file", 13, DIM)
@@ -81,7 +81,7 @@ a.story(TF, tfn, [(r_state, state)], leg[2])
 a.story(CI, drift, [(r_kms, kms)], leg[3])
 layer, style = a.render()
 
-ARIA = ("Where Project Aether's secrets live and how they reach the place they are used. Sixteen files in the public GitHub repository are encrypted with SOPS "
+ARIA = ("Where Project Aether's secrets live and how they reach the place they are used. Seventeen files in the public GitHub repository are encrypted with SOPS "
         "for two keys: an age key and a Cloud KMS key in Google Cloud. Pre-commit and CI refuse plaintext and any file not encrypted for both keys. "
         "In the cluster, ArgoCD's repo server fetches the encrypted files and its KSOPS sidecar decrypts them with a copy of the age key, producing Kubernetes Secrets "
         "that app pods read. On the operator's laptop, Ansible decrypts its variables in memory and writes each host's configuration to the hypervisor, the cluster nodes, "
