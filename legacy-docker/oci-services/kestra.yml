@@ -1,6 +1,6 @@
 services:
   kestra:
-    image: kestra/kestra:v2.0.13@sha256:9b7c119da466df1547f58645466b7f4ac20ca97f412acc74adf9a5580be15f67
+    image: kestra/kestra:v2.0.14@sha256:4dc7d52bc618dac0515dbd3d23e873616aae1f5b9ddcaef48afb5fefae046191
     container_name: kestra
     restart: unless-stopped
     pull_policy: always
