@@ -27,6 +27,9 @@ ALLOW = {
     # templates/daemonset.yaml reads .Values.priorityClassName; values.yaml only has
     # it commented out. Set to system-node-critical after INC-2026-019.
     "prometheus-node-exporter": {"priorityClassName"},
+    # templates/deployment.yaml reads .Values.updateStrategy (default RollingUpdate);
+    # values.yaml doesn't list it. Recreate since the 5.37.0 upgrade sat Pending.
+    "kube-state-metrics": {"updateStrategy"},
 }
 
 
