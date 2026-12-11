@@ -84,6 +84,7 @@ Every diagram is generated from Python in [`diagrams/`](diagrams/) (`task diagra
 | [Secrets](diagrams/flow-secrets.svg) | Where each secret is encrypted, which key opens it, and how it reaches the cluster, the hosts and Terraform |
 | [Monitoring](diagrams/flow-monitoring.svg) | Metrics, logs and alerts, and the always-firing check that proves alerts get out |
 | [Backups](diagrams/flow-backups.svg) | Each nightly backup path to the second disk and the offsite bucket, with heartbeats |
+| [Kestra](diagrams/flow-kestra.svg) | The six scheduled flows on the cloud host, where each sends its output, and their heartbeats |
 | [Mesh](diagrams/flow-tailnet.svg) | Role tags and the only flows the policy allows |
 | [Status page](diagrams/flow-status-page.svg) | The one-way feed from the monitoring core to the public page |
 
