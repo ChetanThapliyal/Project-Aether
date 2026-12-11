@@ -395,6 +395,12 @@
           SECRET_KUMA_DEPLOY_PUSH_URL={{ (kuma_push_base ~ '/' ~ kuma_push_tokens.oci_deploy ~ '?status=up&msg=OK') | b64encode }}
           SECRET_KUMA_DRILL_PUSH_URL={{ (kuma_push_base ~ '/' ~ kuma_push_tokens.oci_drill ~ '?status=up&msg=OK') | b64encode }}
           SECRET_KUMA_DIGEST_PUSH_URL={{ (kuma_push_base ~ '/' ~ kuma_push_tokens.oci_digest ~ '?status=up&msg=OK') | b64encode }}
+          {% if owl_gdrive_rclone_token is defined and kuma_push_tokens.oci_owl is defined %}
+          {# owl-dashboard-export flow: rclone token JSON (drive.file scope) and its heartbeat. Until both
+             are in SOPS the lines are left out, and the flow fails on Telegram instead of this play. #}
+          SECRET_OWL_GDRIVE_TOKEN={{ (owl_gdrive_rclone_token if owl_gdrive_rclone_token is string else owl_gdrive_rclone_token | to_json) | b64encode }}
+          SECRET_KUMA_OWL_PUSH_URL={{ (kuma_push_base ~ '/' ~ kuma_push_tokens.oci_owl ~ '?status=up&msg=OK') | b64encode }}
+          {% endif %}
         dest: "{{ app_base_dir }}/kestra/.env"
         owner: "{{ app_user }}"
         group: "{{ app_user }}"
