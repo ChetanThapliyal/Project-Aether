@@ -408,9 +408,62 @@
       no_log: true
       tags: [kestra, apps]
 
+    # Kestra runs the slim image, so it loads only the plugins installed here. The flows need
+    # three: Git (SyncFlows), shell script tasks and Telegram. Schedule and the Docker task
+    # runner are in core. Versions are the ones bundled with the full image of the same Kestra
+    # release. When Kestra is upgraded, take them from that release's full image (ls /app/plugins)
+    # or install with :LATEST, which resolves to the newest version compatible with the image.
+    - name: Install the pinned Kestra plugins
+      vars:
+        kestra_image: "{{ (lookup('file', '../../../legacy-docker/oci-services/kestra.yml') | from_yaml).services.kestra.image }}"
+        kestra_plugins:
+          - io.kestra.plugin:plugin-git:4.6.4
+          - io.kestra.plugin:plugin-script-shell:1.18.9
+          - io.kestra.plugin:plugin-telegram:1.4.6
+        # Kestra's own file naming: io.kestra.plugin:plugin-git:4.6.4 -> io_kestra_plugin__plugin-git__4_6_4.jar
+        kestra_plugin_jars: "{{ kestra_plugins | map('split', ':') | map('map', 'replace', '.', '_') | map('join', '__') | map('regex_replace', '$', '.jar') | list }}"
+      block:
+        - name: Create the Kestra plugins directory
+          file:
+            path: "{{ app_base_dir }}/kestra/plugins"
+            state: directory
+            owner: root
+            group: root
+            mode: "0755"
+
+        - name: Find plugin jars that are no longer pinned
+          find:
+            paths: "{{ app_base_dir }}/kestra/plugins"
+            patterns: "*.jar"
+          register: kestra_plugin_files
+
+        - name: Remove plugin jars that are no longer pinned
+          file:
+            path: "{{ item.path }}"
+            state: absent
+          loop: "{{ kestra_plugin_files.files | rejectattr('path', 'in', kestra_plugin_jars | map('regex_replace', '^', app_base_dir ~ '/kestra/plugins/') | list) | list }}"
+          loop_control:
+            label: "{{ item.path | basename }}"
+          register: kestra_plugins_removed
+
+        - name: Install each pinned plugin that is missing
+          command: >-
+            docker run --rm --user root
+            -v {{ app_base_dir }}/kestra/plugins:/app/plugins
+            {{ kestra_image }} plugins install {{ item.0 }}
+          args:
+            creates: "{{ app_base_dir }}/kestra/plugins/{{ item.1 }}"
+          loop: "{{ kestra_plugins | zip(kestra_plugin_jars) | list }}"
+          loop_control:
+            label: "{{ item.0 }}"
+          register: kestra_plugins_installed
+      tags: [kestra, apps]
+
     - name: Start kestra
       community.docker.docker_compose_v2:
         project_src: "{{ app_base_dir }}/kestra"
         state: present
         pull: missing   # images are pinned by digest (FND-09)
+        # Kestra loads plugins only at startup, and Compose does not see a changed jar.
+        recreate: "{{ 'always' if (kestra_plugins_installed is changed or kestra_plugins_removed is changed) else 'auto' }}"
       tags: [kestra, apps]
