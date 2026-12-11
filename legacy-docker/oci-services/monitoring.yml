@@ -110,7 +110,7 @@ services:
   # Prometheus, serves only /summary.json. Published on the tailnet by tsdproxy
   # under the "probe" role, the only OCI role the DMZ may reach (policy-tested).
   public-feed:
-    image: python:3.13.18-alpine@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e
+    image: python:3.13.18-alpine@sha256:758d04216452bb905dc25d2c34792b88c111eb4306b754a4cabb655293fca8a5
     container_name: public-feed
     restart: unless-stopped
     command: ["python", "/app/feed.py"]
