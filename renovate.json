@@ -1,6 +1,6 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "description": "Image and chart updates. OCI compose files: Dependabot can't see them (it only recognises compose files by name, and these are named per app); deploys stay manual after a merge (task ansible:oci:apps or task ansible:oci:monitoring); BookOrbit's image is pinned in its compose file like the others. Cluster: image tags in kubernetes/apps and kubernetes/platform manifests, Helm chart versions in the ArgoCD Applications under kubernetes/cluster; ArgoCD deploys on merge. Dependabot keeps the DMZ compose file and GitHub Actions. kubernetes/bootstrap is applied by hand and isn't tracked.",
+  "description": "Image and chart updates. OCI compose files: Dependabot can't see them (it only recognises compose files by name, and these are named per app); deploys stay manual after a merge (task ansible:oci:apps or task ansible:oci:monitoring); BookOrbit's image is pinned in its compose file like the others. Cluster: image tags in kubernetes/apps and kubernetes/platform manifests, Helm chart versions in the ArgoCD Applications under kubernetes/cluster; ArgoCD deploys on merge. Dependabot keeps the DMZ compose file and GitHub Actions. kubernetes/bootstrap is applied by hand and isn't tracked. Kestra flows: the containerImage of each script task (automation/kestra/flows), through a regex manager; Kestra syncs flows from main every 6 hours, so merging is the deploy and these never merge themselves.",
   "extends": [
     "config:recommended",
     ":dependencyDashboard"
@@ -15,7 +15,8 @@
     "legacy-docker/oci-services/**",
     "kubernetes/apps/**",
     "kubernetes/platform/**",
-    "kubernetes/cluster/**"
+    "kubernetes/cluster/**",
+    "automation/kestra/flows/**"
   ],
   "ignorePaths": [
     "kubernetes/apps/_template/**"
@@ -129,6 +130,20 @@
       "groupName": "Cluster patch and digest updates"
     },
     {
+      "description": "Kestra flow images (docker:NN-cli runs the cloud host's script tasks with the Docker socket mounted). Kestra's git-sync flow pulls main into the aether.ops namespace every 6 hours, so merging deploys: no automerge, one PR for all flows",
+      "matchFileNames": [
+        "automation/kestra/flows/**"
+      ],
+      "groupName": "Kestra flow images",
+      "addLabels": [
+        "oci"
+      ],
+      "automerge": false,
+      "prBodyNotes": [
+        "Merging deploys within 6 hours: Kestra's `git-sync-flows` pulls `main` into `aether.ops`. Run that flow from the Kestra UI to apply it now, then check the next `oci-deploy` run succeeds."
+      ]
+    },
+    {
       "description": "Major updates wait for approval in the Dependency Dashboard issue (n8n 3, Postgres majors need migrations, chart majors change CRDs)",
       "matchUpdateTypes": [
         "major"
@@ -185,6 +200,17 @@
       "depNameTemplate": "k3s-io/k3s",
       "datasourceTemplate": "github-releases",
       "versioningTemplate": "regex:^v(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)\\+k3s(?<build>\\d+)$"
+    },
+    {
+      "customType": "regex",
+      "description": "Task images in Kestra flows (containerImage: image:tag@digest)",
+      "managerFilePatterns": [
+        "/^automation/kestra/flows/.+\\.ya?ml$/"
+      ],
+      "matchStrings": [
+        "containerImage: (?<depName>[a-z0-9./_-]+):(?<currentValue>[A-Za-z0-9._-]+)(?:@(?<currentDigest>sha256:[a-f0-9]{64}))?"
+      ],
+      "datasourceTemplate": "docker"
     }
   ]
 }
