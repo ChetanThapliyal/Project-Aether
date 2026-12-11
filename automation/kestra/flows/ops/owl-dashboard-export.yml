@@ -1,0 +1,85 @@
+id: owl-dashboard-export
+namespace: aether.ops
+description: >
+  Daily 06:00 IST: build the owl-2027 dashboard (workouts, body weight, and reading progress on the
+  2027 book list) and upload dashboard.json to Google Drive, overwriting the same file. Reads only
+  the hourly read-only app snapshots in /srv/agent-data, never the live apps, and mounts no Docker
+  socket. The script is automation/kestra/scripts/owl-dashboard/export_dashboard.py, fetched from
+  main like this flow. Success-only heartbeat to Uptime Kuma.
+labels:
+  managed-by: git-sync
+
+tasks:
+  - id: export
+    type: io.kestra.plugin.scripts.shell.Commands
+    timeout: PT15M
+    retry:
+      type: constant
+      maxAttempts: 2
+      interval: PT10M
+      warningOnRetry: true   # a GitHub or Drive blip retries once before it pages
+    taskRunner:
+      type: io.kestra.plugin.scripts.runner.docker.Docker
+      networkMode: host   # GitHub and Drive, and the heartbeat over the tailnet
+      volumes:
+        # Snapshots written hourly by root on the host; the apps' own data directories are not mounted.
+        - /srv/agent-data:/srv/agent-data:ro
+        - /usr/local/bin/rclone:/usr/local/bin/rclone:ro   # the host's pinned rclone (INC-2026-020)
+    containerImage: python:3.13.18-alpine@sha256:758d04216452bb905dc25d2c34792b88c111eb4306b754a4cabb655293fca8a5
+    env:
+      GIT_TOKEN: "{{ secret('GIT_TOKEN') }}"            # read-only; avoids anonymous GitHub API limits
+      GDRIVE_TOKEN: "{{ secret('OWL_GDRIVE_TOKEN') }}"  # rclone OAuth token JSON, drive.file scope (SOPS → Ansible)
+      PUSH_URL: "{{ secret('KUMA_OWL_PUSH_URL') }}"
+    commands:
+      - |
+        set -eu
+        umask 077
+
+        # The script lives in Git next to the flows; Kestra syncs flows from main, so fetch the same ref.
+        python3 -I - <<'PY'
+        import os, urllib.request
+        url = ("https://api.github.com/repos/ChetanThapliyal/Project-Aether/contents/"
+               "automation/kestra/scripts/owl-dashboard/export_dashboard.py?ref=main")
+        headers = {"Accept": "application/vnd.github.raw"}
+        if os.environ.get("GIT_TOKEN"):
+            headers["Authorization"] = "Bearer " + os.environ["GIT_TOKEN"]
+        with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=30) as r:
+            body = r.read()
+        open("export_dashboard.py", "wb").write(body)
+        print(f"fetched export_dashboard.py ({len(body)} bytes)")
+        PY
+
+        # rclone config for this run only, in the task's working directory (removed with it).
+        # drive.file scope: rclone sees only files it created, so the token cannot read the rest of Drive.
+        printf '[gdrive]\ntype = drive\nscope = drive.file\ntoken = %s\n' "$GDRIVE_TOKEN" > rclone.conf
+        unset GDRIVE_TOKEN GIT_TOKEN
+        RCLONE_CONFIG="$PWD/rclone.conf" python3 -I export_dashboard.py
+        rm -f rclone.conf
+
+        # ADR-017: success-only heartbeat. A failed export, or a Kestra that stops scheduling,
+        # leaves the edge Uptime Kuma silent and it pages.
+        python3 -I - <<'PY' || echo "WARN heartbeat push failed (export itself succeeded)"
+        import os, urllib.request
+        urllib.request.urlopen(os.environ["PUSH_URL"], timeout=10).read()
+        PY
+
+triggers:
+  - id: daily
+    type: io.kestra.plugin.core.trigger.Schedule
+    # 00:30 UTC = 06:00 IST. The snapshots refresh hourly (by about 00:05), so this reads the 00:00 copy.
+    cron: "30 0 * * *"
+    timezone: UTC
+
+errors:
+  - id: notify_failure
+    type: io.kestra.plugin.telegram.TelegramSend
+    token: "{{ secret('TELEGRAM_TOKEN') }}"
+    channel: "{{ secret('TELEGRAM_CHAT_ID') }}"
+    parseMode: HTML
+    payload: |
+      <b>owl-2027 dashboard export failed</b>
+      Flow: <code>{{ flow.namespace }}/{{ flow.id }}</code>
+      Execution: <code>{{ execution.id }}</code>
+      Time: {{ now() }}
+      {% for entry in errorLogs() %}{% if loop.index < 3 %}
+      <code>{{ entry['message'] | abbreviate(200) | replace({'&': '&amp;'}) | replace({'<': '&lt;'}) | replace({'>': '&gt;'}) }}</code>{% endif %}{% endfor %}

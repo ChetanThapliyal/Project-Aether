@@ -58,6 +58,8 @@ services:
       SECRET_KUMA_DEPLOY_PUSH_URL: ${SECRET_KUMA_DEPLOY_PUSH_URL}   # OCI deploy flow heartbeat
       SECRET_KUMA_DRILL_PUSH_URL: ${SECRET_KUMA_DRILL_PUSH_URL}   # weekly restore drill heartbeat
       SECRET_KUMA_DIGEST_PUSH_URL: ${SECRET_KUMA_DIGEST_PUSH_URL}   # weekly digest heartbeat
+      SECRET_OWL_GDRIVE_TOKEN: ${SECRET_OWL_GDRIVE_TOKEN:-}     # owl dashboard export: rclone token (drive.file)
+      SECRET_KUMA_OWL_PUSH_URL: ${SECRET_KUMA_OWL_PUSH_URL:-}   # owl dashboard export heartbeat
     volumes:
       - ./storage:/app/storage
       - /var/run/docker.sock:/var/run/docker.sock
