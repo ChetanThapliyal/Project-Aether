@@ -37,6 +37,12 @@ task ansible:oci:apps -- --tags bookorbit        # copies the compose file from 
 
 The flows' script tasks run in `docker:27-cli`, pinned by digest in each flow's `containerImage:` line, with the Docker socket mounted. Renovate tracks it (a regex manager in `renovate.json`) and opens one *Kestra flow images* PR for all flows. It never merges itself: the `git-sync-flows` flow pulls `main` into Kestra every 6 hours, so merging is the deploy. After merging, run `git-sync-flows` from the Kestra UI and check that the next `oci-deploy` run succeeds. A new major CLI version waits for approval on the Dependency Dashboard; the host's Docker Engine must still accept its API version.
 
+## Kestra itself
+
+Kestra runs the slim image (`kestra/kestra:<version>-slim`), which bundles no plugins. The few the flows use (Git, shell script tasks, Telegram) are pinned in `oci-apps.yml` as `kestra_plugins` and installed into `/home/ubuntu/kestra/plugins`, mounted read-only. Schedule triggers and the Docker task runner are part of core. Auto-install is off, so a flow that needs a plugin not on the list fails and pages instead of pulling unpinned code.
+
+Kestra can't deploy itself through `oci-deploy`, so a Renovate PR for its image is deployed by hand after merging: `task ansible:oci:apps -- --tags kestra`. With a new Kestra release, update `kestra_plugins` in the same change. Either list the plugin versions in that release's full image (`docker run --rm kestra/kestra:<version> sh -c 'ls /app/plugins' | grep -E 'git|script-shell|telegram'`), or install with `:LATEST`, which resolves to the newest version compatible with the image. Ansible removes jars that are no longer pinned, installs missing ones and recreates Kestra only when the plugin set changed. A new flow that uses another plugin needs it added to the list first.
+
 ## Rolling back
 
 - **The flow rolled back by itself:** the message says so. The pre-update dump is in the app folder (`pre-update-<time>.dump`, the last three are kept) if the new version already ran a migration that the old one cannot read. Restore it with `pg_restore --clean` into the database container.
