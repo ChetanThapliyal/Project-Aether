@@ -33,6 +33,10 @@ ssh ubuntu@bookorbit 'cd /home/ubuntu/bookorbit && docker exec bookorbit-db pg_d
 task ansible:oci:apps -- --tags bookorbit        # copies the compose file from main and recreates the container
 ```
 
+## Kestra's own task image
+
+The flows' script tasks run in `docker:27-cli`, pinned by digest in each flow's `containerImage:` line, with the Docker socket mounted. Renovate tracks it (a regex manager in `renovate.json`) and opens one *Kestra flow images* PR for all flows. It never merges itself: the `git-sync-flows` flow pulls `main` into Kestra every 6 hours, so merging is the deploy. After merging, run `git-sync-flows` from the Kestra UI and check that the next `oci-deploy` run succeeds. A new major CLI version waits for approval on the Dependency Dashboard; the host's Docker Engine must still accept its API version.
+
 ## Rolling back
 
 - **The flow rolled back by itself:** the message says so. The pre-update dump is in the app folder (`pre-update-<time>.dump`, the last three are kept) if the new version already ran a migration that the old one cannot read. Restore it with `pg_restore --clean` into the database container.
