@@ -25,7 +25,7 @@ tasks:
         # Snapshots written hourly by root on the host; the apps' own data directories are not mounted.
         - /srv/agent-data:/srv/agent-data:ro
         - /usr/local/bin/rclone:/usr/local/bin/rclone:ro   # the host's pinned rclone (INC-2026-020)
-    containerImage: python:3.13.18-alpine@sha256:758d04216452bb905dc25d2c34792b88c111eb4306b754a4cabb655293fca8a5
+    containerImage: python:3.15.3-alpine@sha256:f45f653bdb4fe612ace86462b88f185fbcd54d2a000bff80be87fc09e1605732
     env:
       GIT_TOKEN: "{{ secret('GIT_TOKEN') }}"            # read-only; avoids anonymous GitHub API limits
       GDRIVE_TOKEN: "{{ secret('OWL_GDRIVE_TOKEN') }}"  # rclone OAuth token JSON, drive.file scope (SOPS → Ansible)
