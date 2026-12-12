@@ -30,6 +30,8 @@ services:
       BOOK_DOCK_PATH: ${BOOK_DOCK_PATH:-}
       LIBRARY_BROWSE_ROOT: ${LIBRARY_BROWSE_ROOT:-}
       SWAGGER_ENABLED: ${SWAGGER_ENABLED:-false}
+      READ_ALOUD_WORKER_URL: http://read-aloud-worker:8787
+      READ_ALOUD_WORKER_TOKEN: ${READ_ALOUD_WORKER_TOKEN?required}
     depends_on:
       postgres:
         condition: service_healthy
@@ -69,6 +71,49 @@ services:
       tsdproxy.name: "bookorbit"
       tsdproxy.container_port: "3000"
       tsdproxy.proxyprovider: "probe"   # FND-03: tags from the probe provider
+
+  # Generates read-along EPUBs (EPUB + audiobook) for the app. Not published: only the app
+  # calls it, with the shared token. Keep its version in step with the app's.
+  read-aloud-worker:
+    container_name: bookorbit-read-aloud-worker
+    image: ghcr.io/bookorbit/bookorbit-read-aloud-worker:3.12.0@sha256:6736758f4e776379ed7182bee893c027682c405060d1d06c45dee3b39cf8800a
+    restart: unless-stopped
+    user: "${PUID:-1000}:${PGID:-1000}"
+    # A generation job is CPU-bound for a long time; leave room for the other apps on this host.
+    cpus: "1.5"
+    mem_limit: 5g
+    environment:
+      READ_ALOUD_WORKER_TOKEN: ${READ_ALOUD_WORKER_TOKEN?required}
+      READ_ALOUD_LIBRARY_ROOTS: /books
+      READ_ALOUD_WORK_ROOT: /data/read-aloud/jobs
+    depends_on:
+      app:
+        condition: service_healthy
+    expose:
+      - "8787"
+    volumes:
+      - ${BOOKS_HOST_PATH:-./books}:/books:ro
+      - ./data/app/read-aloud:/data/read-aloud
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 60s
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:8787/health',{headers:{authorization:'Bearer '+process.env.READ_ALOUD_WORKER_TOKEN}}).then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+    networks:
+      - proxied-net
 
   postgres:
     container_name: bookorbit-db

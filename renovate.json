@@ -151,6 +151,14 @@
       "dependencyDashboardApproval": true
     },
     {
+      "description": "BookOrbit's app and read-aloud worker are one release: update both in one PR",
+      "matchPackageNames": [
+        "ghcr.io/bookorbit/bookorbit",
+        "ghcr.io/bookorbit/bookorbit-read-aloud-worker"
+      ],
+      "groupName": "BookOrbit"
+    },
+    {
       "description": "Database images: a major version needs a dump and restore, so never propose one automatically",
       "matchPackageNames": [
         "postgres",

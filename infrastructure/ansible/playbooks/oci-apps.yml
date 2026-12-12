@@ -40,6 +40,7 @@
       loop:
         - "{{ app_base_dir }}/bookorbit"
         - "{{ app_base_dir }}/bookorbit/data/app"
+        - "{{ app_base_dir }}/bookorbit/data/app/read-aloud"
         - "{{ app_base_dir }}/bookorbit/data/postgres"
         - "{{ app_base_dir }}/bookorbit/books"
       tags: [bookorbit, apps]
@@ -67,6 +68,7 @@
           APP_URL={{ oci_bookorbit_app_url }}
           NODE_MAX_OLD_SPACE_SIZE={{ oci_bookorbit_node_max_old_space_size }}
           SWAGGER_ENABLED={{ oci_bookorbit_swagger_enabled | default('true') }}
+          READ_ALOUD_WORKER_TOKEN={{ oci_bookorbit_read_aloud_worker_token }}
         dest: "{{ app_base_dir }}/bookorbit/.env"
         owner: "{{ app_user }}"
         group: "{{ app_user }}"
