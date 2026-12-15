@@ -34,13 +34,33 @@ data:
     COUNTS_SQL="SELECT table_schema || '.' || table_name || '|' || (xpath('/row/c/text()', query_to_xml(format('SELECT count(*) AS c FROM %I.%I', table_schema, table_name), false, true, '')))[1]::text FROM information_schema.tables WHERE table_type = 'BASE TABLE' AND table_schema NOT IN ('pg_catalog', 'information_schema') ORDER BY 1"
     pg_dumpall --globals-only --no-role-passwords > "$tmp/globals.sql"
     total=0
+    # The counts must describe the same data as the dump, or a write between the two
+    # fails the drill's exact comparison. One read-only REPEATABLE READ session per
+    # database exports its snapshot, pg_dump uses it, and the counts run in that session.
+    ctl=/tmp/ctl; sess=/tmp/session   # local emptyDir, not the NFS dump directory
     for f in /secrets/apps/*; do
       db=$(basename "$f")
-      pg_dump -Fc -d "$db" -f "$tmp/$db.dump"
+      rm -f "$ctl" "$sess"; mkfifo "$ctl"
+      psql -X -q -At -v ON_ERROR_STOP=1 -d "$db" < "$ctl" > "$sess" &
+      session=$!
+      exec 3> "$ctl"
+      printf 'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;\nSELECT pg_export_snapshot();\n' >&3
+      snap=
+      for i in $(seq 100); do
+        snap=$(grep -m1 -E '^[0-9A-F]+-[0-9A-F]+-[0-9]+$' "$sess" || true)
+        [ -n "$snap" ] && break
+        sleep 0.1
+      done
+      [ -n "$snap" ] || { echo "ERROR: no exported snapshot for $db"; exit 1; }
+      pg_dump -Fc --snapshot="$snap" -d "$db" -f "$tmp/$db.dump"
       pg_restore --list "$tmp/$db.dump" > /dev/null     # the archive reads back
-      psql -At -d "$db" -c "$COUNTS_SQL" > "$tmp/$db.counts"
+      printf '%s;\nCOMMIT;\n' "$COUNTS_SQL" >&3
+      exec 3>&-
+      wait "$session"
+      grep '|' "$sess" > "$tmp/$db.counts" || true   # a database with no tables has no lines
       total=$((total + 1))
     done
+    rm -f "$ctl" "$sess"
     rm -rf "$out"; mv "$tmp" "$out"
     # keep seven nights; ZFS snapshots and the offsite copies reach further back
     ls -1d /dumps/20??-??-?? | sort | head -n -7 | xargs -r rm -rf
