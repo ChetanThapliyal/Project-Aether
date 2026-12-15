@@ -54,6 +54,7 @@ spec:
           readinessProbe:
             httpGet: { path: /metrics, port: pg-metrics }
             periodSeconds: 30
+            timeoutSeconds: 5   # a full scrape takes ~0.8 s (redis_exporter 1.99); the 1 s default flapped
           resources:
             requests: { cpu: 10m, memory: 24Mi }
             limits: { cpu: 200m, memory: 64Mi }
@@ -72,6 +73,7 @@ spec:
           readinessProbe:
             httpGet: { path: /metrics, port: redis-metrics }
             periodSeconds: 30
+            timeoutSeconds: 5   # a full scrape takes ~0.8 s (redis_exporter 1.99); the 1 s default flapped
           resources:
             requests: { cpu: 10m, memory: 16Mi }
             limits: { cpu: 200m, memory: 48Mi }
