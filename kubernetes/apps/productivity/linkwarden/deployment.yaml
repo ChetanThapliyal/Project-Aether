@@ -28,7 +28,7 @@ spec:
         - name: linkwarden
           # One container runs the web app and the archive worker (Chromium headless
           # shell, started per batch and closed after: BROWSER_LIFECYCLE on-demand).
-          image: ghcr.io/linkwarden/linkwarden:v2.17.0@sha256:7c11fde57d1a0c819b6de0079966eba3a33584d718464af7dacde22bd470ae46
+          image: ghcr.io/linkwarden/linkwarden:v2.18.0@sha256:10136c166f73e45e7db677bec1a8051353fff44dbef45875621719464f52da0d
           env:
             - { name: NEXTAUTH_URL, value: https://links.lab.chetan-thapliyal.cloud/api/v1/auth }
             - { name: BASE_URL, value: https://links.lab.chetan-thapliyal.cloud }
