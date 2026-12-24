@@ -273,6 +273,19 @@
         group: "{{ app_user }}"
       tags: [n8n, apps]
 
+    # The public webhook address stays out of the repo: compose reads it from here.
+    - name: Copy n8n env file
+      copy:
+        content: |
+          N8N_WEBHOOK_URL={{ oci_n8n_webhook_url }}
+          N8N_HOOKS_NAME={{ oci_n8n_hooks_name }}
+        dest: "{{ app_base_dir }}/n8n/.env"
+        owner: "{{ app_user }}"
+        group: "{{ app_user }}"
+        mode: "0600"
+      no_log: true
+      tags: [n8n, apps]
+
     - name: Start n8n
       community.docker.docker_compose_v2:
         project_src: "{{ app_base_dir }}/n8n"
