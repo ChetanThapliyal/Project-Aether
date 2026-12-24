@@ -18,6 +18,11 @@ dump() {  # container user db outfile
 # archived and removed on 3 Dec 2026 (4.23, legacy-docker/retired/README.md).
 dump bookorbit-db    bookorbit bookorbit {{ app_base_dir }}/bookorbit/db.sql
 dump kestra-postgres kestra    kestra    {{ app_base_dir }}/kestra/db.sql
+# Ghost (MySQL): the dump is what restores; the live data files are excluded below.
+out={{ app_base_dir }}/ghost/db.sql
+docker exec ghost-db sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysqldump -u root --single-transaction --routines --triggers --no-tablespaces ghost' > "$out.tmp" \
+  && mv "$out.tmp" "$out" \
+  || { echo "ERROR: mysqldump ghost failed"; rm -f "$out.tmp"; failed=1; }
 # Anytype coordinator metadata (MongoDB); sync-node and Garage data are files.
 out={{ app_base_dir }}/anytype/mongo.archive
 docker exec anytype-mongo-1-1 mongodump --port 27001 --archive --quiet > "$out.tmp" \
@@ -26,7 +31,8 @@ docker exec anytype-mongo-1-1 mongodump --port 27001 --archive --quiet > "$out.t
 
 restic cat config >/dev/null 2>&1 || restic init
 restic backup {{ app_base_dir }} --exclude={{ app_base_dir }}/calibre-library \
-  --exclude={{ app_base_dir }}/navidrome --exclude={{ app_base_dir }}/kestra/postgres
+  --exclude={{ app_base_dir }}/navidrome --exclude={{ app_base_dir }}/kestra/postgres \
+  --exclude={{ app_base_dir }}/ghost/data/mysql
 restic forget --keep-daily 7 --keep-weekly 4 --prune
 restic check
 

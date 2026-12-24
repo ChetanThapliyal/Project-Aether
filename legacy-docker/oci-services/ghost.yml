@@ -1,0 +1,67 @@
+# Ghost (blog CMS). Tailnet-only: `url` is the tailnet address, so changing where the
+# site is published means changing `url` as well as the proxy.
+services:
+  ghost:
+    image: ghost:6.85.0-alpine@sha256:da2b390ea846189117828a85531ce9720ae25823e179815c1e2dbe6241945ceb
+    container_name: ghost
+    restart: unless-stopped
+    mem_limit: 1g
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      url: https://ghost.tail7067ab.ts.net
+      database__client: mysql
+      database__connection__host: db
+      database__connection__user: ghost
+      database__connection__password: ${GHOST_DB_PASSWORD:?required}
+      database__connection__database: ghost
+      # Ghost emails a code when staff sign in from a new device. No mail server is
+      # configured, so that would lock everyone out. Turn it back on with mail, and
+      # before the site is ever made public.
+      security__staffDeviceVerification: "false"
+    volumes:
+      - ./data/content:/var/lib/ghost/content
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "-T", "5", "--header", "X-Forwarded-Proto: https", "http://127.0.0.1:2368/ghost/api/admin/site/"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    networks:
+      - proxied-net
+      - ghost-db
+    labels:
+      tsdproxy.enable: "true"
+      tsdproxy.name: "ghost"
+      tsdproxy.container_port: "2368"
+
+  db:
+    image: mysql:8.0.46@sha256:7dcddc01f13bab2f15cde676d44d01f61fc9f99fe7785e86196dfc07d358ae2b   # the version Ghost's own compose file uses
+    container_name: ghost-db
+    restart: unless-stopped
+    mem_limit: 768m
+    command: ["--performance-schema=OFF", "--innodb-buffer-pool-size=128M", "--skip-log-bin"]
+    environment:
+      MYSQL_ROOT_PASSWORD: ${GHOST_DB_ROOT_PASSWORD:?required}
+      MYSQL_DATABASE: ghost
+      MYSQL_USER: ghost
+      MYSQL_PASSWORD: ${GHOST_DB_PASSWORD:?required}
+    volumes:
+      - ./data/mysql:/var/lib/mysql
+    healthcheck:
+      # over TCP: during first-time setup MySQL only listens on its socket
+      test: ["CMD-SHELL", "MYSQL_PWD=$$MYSQL_PASSWORD mysqladmin ping -h 127.0.0.1 -u ghost --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+    networks:
+      - ghost-db
+
+networks:
+  proxied-net:
+    external: true
+  ghost-db:
+    internal: true
