@@ -25,7 +25,7 @@ SCRATCH=dr-drill-pg
 # shellcheck disable=SC1091
 source /opt/backup/restic.env
 
-cleanup() { docker rm -f "$SCRATCH" >/dev/null 2>&1 || true; rm -rf "$WORK"; }
+cleanup() { docker rm -fv "$SCRATCH" >/dev/null 2>&1 || true; rm -rf "$WORK"; }
 trap cleanup EXIT
 
 now() { date +%s; }
