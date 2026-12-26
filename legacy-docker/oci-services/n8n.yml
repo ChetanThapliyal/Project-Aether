@@ -1,6 +1,6 @@
 services:
   n8n:
-    image: n8nio/n8n:2.50.18@sha256:8b7d7c8410d6473c196a18ee51e76e90262b1f5f44362d08ef3980552d75d969
+    image: n8nio/n8n:2.50.19@sha256:c13f3d1f5ee1bc65d38d4f6c9b55119e2a2f358af75d80fa4133281cc418ae45
     container_name: n8n
     restart: unless-stopped
     environment:
