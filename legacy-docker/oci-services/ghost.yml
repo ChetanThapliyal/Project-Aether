@@ -38,7 +38,7 @@ services:
       tsdproxy.container_port: "2368"
 
   db:
-    image: mysql:8.0.46@sha256:7dcddc01f13bab2f15cde676d44d01f61fc9f99fe7785e86196dfc07d358ae2b   # the version Ghost's own compose file uses
+    image: mysql:8.4.13@sha256:40cbe63f35f4ebcf8261d4bf3eceabce8a7d0043fef38b36315206a0c91a60ea   # the version Ghost's own compose file uses
     container_name: ghost-db
     restart: unless-stopped
     mem_limit: 768m
