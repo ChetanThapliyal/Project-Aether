@@ -2,7 +2,7 @@ services:
   kestra:
     # Slim image: no bundled plugins (about 0.3 GB to pull instead of 5 GB, 10.7 GB unpacked).
     # The few plugins the flows use are pinned in oci-apps.yml and installed into ./plugins.
-    image: kestra/kestra:v2.1.2-slim@sha256:d4a74d8a828fddcaff021aec43ca4db447227e3366bfdc8c0b8b48442909ca23
+    image: kestra/kestra:v2.1.3-slim@sha256:7b421ee43081eb722aed2f04f4b09ca819da1521a2e7d4c7a71662a27e21630c
     container_name: kestra
     restart: unless-stopped
     pull_policy: always
